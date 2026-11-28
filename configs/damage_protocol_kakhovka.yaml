@@ -1,0 +1,101 @@
+# Damage assessment protocol for the Kakhovka dam breach, HINDCAST 2023, revision 2.
+# Results: ROOT/results/kakhovka_v3r2 (revision 1: ROOT/results/kakhovka_v3r1).
+# Revision 2, written after the first run: the rule for the scene after the breach picked 20.06.2023,
+# whose orbit (64) does not cover Antonivka, Komyshany, Bilozerka and Sadove at all, so Sentinel-2 had
+# no pixels there. The tile cloud figures in the catalogue do not show that. The scene after is now
+# chosen per settlement by the share of its box that is clear with data. Nothing else changed.
+# The method of version 3 (configs/damage_protocol_v3.yaml), unchanged, applied to an event it was
+# not designed on. Fixed before the first comparison with the reference. Do not change it after that run.
+# Dates follow rules set here, not picked by looking at results:
+#   after:  per settlement, the first Sentinel-2 date after the breach on which at least 90 % of its box
+#           is clear with data (scene classification); revision 1 used the tile cloud cover instead
+#   before: the six latest Sentinel-2 dates before the breach (as in version 3)
+#   radar:  the first two passes after the breach, each against the same track 12 days earlier
+# Only settlements on the right bank under the control of the Government of Ukraine. Shared files hold
+# aggregates per settlement only, no building-level maps (docs/06_ethics_and_security.md).
+
+version: 3
+method_from: configs/damage_protocol_v3.yaml
+
+event:
+  name: breach of the Kakhovka dam, 06.06.2023, HINDCAST 2023
+  breach_utc: 2023-06-05T23:50          # about 02:50 Kyiv time on 06.06
+  utm_epsg: 32636
+
+reference:
+  source: REACH and UADamage, "Assessment of residential damage in seven settlements impacted by Kakhovka
+    dam flooding", as of August 2023, high-resolution imagery and flood line mapping
+  url: https://repository.impact-initiatives.org/document/reach/e8444745/UKR2310_Kakhovka_residential_damage_factsheet.pdf
+  # flood-impacted residential buildings per settlement (sheds excluded)
+  counts: {Antonivka: 418, Komyshany: 397, Bilozerka: 289, Sadove: 81, Lvove: 43, Olhivka: 21, Ivanivka: 13}
+  total: 1262
+  severe_total: 438          # flooded, seen on imagery; the other 824 are inside the flood line
+
+settlements:                 # OpenStreetMap place nodes, right bank
+  Antonivka: [46.6799, 32.7368]
+  Komyshany: [46.6366, 32.5034]
+  Bilozerka: [46.6308, 32.4454]
+  Sadove: [46.7072, 32.8158]
+  Lvove: [46.7911, 33.1492]
+  Olhivka: [46.7932, 33.1953]
+  Ivanivka: [46.7453, 33.0271]
+  box_km: 3.0                # each settlement is read in a box of this half-size around its node
+  # A pixel belongs to the nearest OpenStreetMap place node (city, town, village, hamlet, suburb,
+  # neighbourhood) within 3 km. Not administrative boundaries.
+  assign_km: 3.0
+
+controls:
+  # Settlements the flood did not reach, to measure false alarms: OpenStreetMap place=village or town
+  # nodes in the box 46.55-46.95 N, 32.35-33.30 E, more than 5 km from any OpenStreetMap
+  # waterway=river, on the right bank (north-west of the straight line from Nova Kakhovka, 46.76 N
+  # 33.37 E, to the Dnipro mouth near Bilozerka, 46.58 N 32.40 E), the six nearest to the seven settlements.
+  min_river_km: 5.0
+  right_bank_line: [[46.76, 33.37], [46.58, 32.40]]
+  count: 6
+  box: [32.35, 46.55, 33.30, 46.95]
+
+scenes:
+  s2:
+    pre: 2023-06-05
+    pre_composite: [2023-05-24, 2023-05-26, 2023-05-29, 2023-05-31, 2023-06-03, 2023-06-05]
+    post_candidates: [2023-06-08, 2023-06-10, 2023-06-13, 2023-06-15, 2023-06-18, 2023-06-20, 2023-06-23,
+                      2023-06-25, 2023-06-28, 2023-06-30, 2023-07-03, 2023-07-05]   # all dates to 05.07
+    post_min_clear: 0.90
+  s1:
+    - {track: descending-138, pre: 2023-05-25, post: 2023-06-06}   # 04:04 UTC, about 4 h after the breach
+    - {track: ascending-14, pre: 2023-05-28, post: 2023-06-09}     # 15:36 UTC, about 88 h after
+  resolution_m: 10
+
+# Thresholds and terrain exactly as in version 3.
+rules:
+  s2_vegetation_loss: 0.20
+  s2_new_water: 0.0
+  s1_darkening_db: -3.0
+  s1_water_db: -15.0
+  s1_brightening_db: 3.0
+  s1_relative_to_area_median: true
+
+terrain:
+  dem: Copernicus DEM GLO-30, open copy at https://copernicus-dem-30m.s3.amazonaws.com, resampled bilinear to the 10 m grid
+  waterways: OpenStreetMap waterway=river, stream, canal through the Overpass API
+  hand_max_m: 15.0
+
+exposure:
+  # OpenStreetMap and Microsoft footprints are nearly empty here, so the unit is built-up area.
+  built_up: ESA WorldCover 2021 v200, class 50 (built-up), 10 m, CC BY 4.0
+  footprints: Microsoft Global ML Building Footprints, release 2026-02-03, where present (Lvove, Olhivka)
+  ring_m: 10                 # a built-up pixel or footprint counts when a flagged pixel lies on it or within 10 m
+
+assessment:
+  signals:
+    sentinel2: [s2_vegetation_loss, s2_new_water]
+    sentinel1: [s1_darkening_db, s1_brightening_db]
+    combined: [s2_vegetation_loss, s2_new_water, s1_darkening_db, s1_brightening_db]
+
+metrics:
+  # Per settlement: flagged built-up area (ha) against the REACH count. Rank agreement across the seven
+  # (Spearman), square metres of flagged built-up area per REACH building and its spread, and the
+  # share of built-up area flagged in the control settlements. Footprint counts in Lvove and Olhivka.
+  - spearman_rank
+  - m2_per_reach_building
+  - control_flagged_share
