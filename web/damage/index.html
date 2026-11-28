@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BreachClock. Which buildings a flood reached, from free Sentinel scenes, checked against Copernicus EMS.">
+  <title>BreachClock Damage assessment</title>
+  <link rel="icon" href="../citizen/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../shared/tokens.css?v=11">
+  <link rel="stylesheet" href="../home.css?v=11">
+  <style>
+    .dmg { max-width: 1120px; margin: 0 auto; padding: 36px 32px 60px; }
+    .dmg h1 { font-size: 40px; line-height: 1.12; font-weight: 800; max-width: 22ch; margin: 14px 0 16px; }
+    .dmg h2 { font-size: 24px; font-weight: 800; margin: 44px 0 12px; }
+    .dmg p { font-size: 16px; line-height: 1.5; max-width: 74ch; margin-bottom: 10px; }
+    .dmg .muted { color: var(--ink-2); }
+    .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 28px; margin: 26px 0 8px; }
+    .kpis div { border-top: 2px solid var(--ink); padding: 10px 0 6px; }
+    .kpis b { display: block; font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .kpis span { display: block; font-size: 14px; color: var(--ink-2); line-height: 1.4; margin-top: 4px; }
+    .scroll { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 15px; margin-top: 8px; }
+    th { text-align: left; font-size: 12px; font-weight: 700; color: var(--ink-2); border-bottom: 2px solid var(--ink); padding: 6px 12px 6px 0; vertical-align: bottom; }
+    td { border-bottom: 1px solid var(--rule); padding: 8px 12px 6px 0; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-right: 0; padding-left: 12px; }
+    .figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 14px; }
+    .figs figure { margin: 0; }
+    .figs img { width: 100%; height: auto; border: 1px solid var(--rule); display: block; }
+    .figs figcaption { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+    .verdict { border-left: 5px solid var(--act-ink); padding: 4px 0 4px 16px; margin: 14px 0; }
+    .verdict b { font-size: 20px; font-weight: 800; }
+    ul.plain { margin: 6px 0 0 20px; font-size: 16px; line-height: 1.5; max-width: 74ch; }
+    .src { font-size: 13px; color: var(--ink-2); max-width: 90ch; }
+    @media (max-width: 800px) {
+      .dmg { padding: 24px 16px 44px; }
+      .dmg h1 { font-size: 30px; }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+      .figs { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" id="demo-home" href="../" style="text-decoration:none;color:inherit">BreachClock</a>
+    <nav>
+      <a href="../">Home</a>
+      <a href="../console/">Operator console</a>
+      <a href="../citizen/">Resident app</a>
+    </nav>
+  </header>
+
+  <main class="dmg">
+    <span class="tag">DAMAGE ASSESSMENT</span>
+    <h1>After the flood: which buildings to check first, from free Sentinel scenes.</h1>
+    <p id="lead">Sentinel-1 and Sentinel-2 scenes before and after a flood are compared pixel by pixel, and a
+      building is flagged when a changed pixel lies under it or within 10 m. The result is checked building by
+      building against the Copernicus Emergency Management Service grading, made by people from very high
+      resolution images. Physical damage only, no money estimates.</p>
+
+    <h2>Flood in South West Poland, September 2024</h2>
+    <p class="muted">Copernicus EMS activation EMSR756, 8 graded towns, among them Stronie Slaskie, whose dam failed
+      on 15 September 2024. Sentinel-2 after the flood: 21 September, six days after the peak.</p>
+    <div class="kpis" id="kpis"></div>
+    <p id="reading"></p>
+
+    <div class="scroll">
+      <table id="grades"><thead><tr><th>Copernicus EMS grade</th><th class="num">Buildings</th><th class="num">Found by Sentinel-2</th><th class="num">Share found</th></tr></thead><tbody></tbody></table>
+    </div>
+
+    <h2>Town by town</h2>
+    <p class="muted">Where the flood hit hard, half of the flagged buildings are affected. Where only a few dozen
+      buildings were affected, almost every flag is a false alarm.</p>
+    <div class="scroll">
+      <table id="towns"><thead><tr><th>Town</th><th class="num">Buildings</th><th class="num">Affected</th>
+        <th class="num">Found (POD)</th><th class="num">False alarms among flags (FAR)</th><th class="num">CSI</th></tr></thead><tbody></tbody></table>
+    </div>
+    <p class="muted" style="margin-top:10px">POD: share of affected buildings found. FAR: share of flagged buildings
+      that are not affected. CSI: hits / (hits + misses + false alarms). Sentinel-2 only, protocol version 3.</p>
+
+    <div class="figs">
+      <figure><img src="stronie_slaskie_sentinel2_v3.png" alt="Map of Stronie Slaskie with every building coloured found, missed or false alarm" loading="lazy">
+        <figcaption>Stronie Slaskie: every building found, missed or false alarm.</figcaption></figure>
+      <figure><img src="glucholazy_sentinel2_v3.png" alt="Map of Glucholazy with every building coloured found, missed or false alarm" loading="lazy">
+        <figcaption>Glucholazy: every building found, missed or false alarm.</figcaption></figure>
+    </div>
+
+    <h2>Kakhovka 2023: the same method, tested on an event it was not built on <span class="tag">HINDCAST 2023</span></h2>
+    <div class="verdict"><b>No skill here.</b></div>
+    <p id="kakhovka"></p>
+    <div class="scroll">
+      <table id="settlements"><thead><tr><th>Settlement</th><th class="num">Built-up area, ha</th><th class="num">Flagged, Sentinel-2, ha</th><th class="num">Sentinel-2 scene after</th></tr></thead><tbody></tbody></table>
+    </div>
+    <p class="muted" style="margin-top:10px">Right bank only, totals per settlement only, no building-level maps.
+      Reference: REACH and UADamage, residential damage in seven settlements, as of August 2023.</p>
+
+    <h2>What this means</h2>
+    <ul class="plain">
+      <li>A free Sentinel-2 scene a few days after a flood narrows the search to about one building in five and
+        holds most of the damage. It is a first map of where to send people and where to order very high
+        resolution images, not a count of damaged buildings.</li>
+      <li>It needs a clear scene within days of the event and a flood that leaves a visible trace. Poland had
+        both. Kakhovka had neither: cloud delayed the scenes by 12 to 27 days, and the water stood in flat land.</li>
+      <li>The thresholds were fixed before the first comparison. Versions 2 and 3 of the protocol were written
+        after seeing results on the same Polish towns, so the Polish scores are not an independent test. Kakhovka
+        was the independent test.</li>
+    </ul>
+
+    <h2>Sources</h2>
+    <p class="src">Copernicus Emergency Management Service (© 2024 European Union), EMSR756, grading products AOI13 to
+      AOI20. Contains modified Copernicus Sentinel data 2023 and 2024. Copernicus DEM GLO-30 (© DLR e.V. 2010-2014
+      and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA).
+      Buildings and waterways © OpenStreetMap contributors, ODbL. © ESA WorldCover project 2021. REACH and UADamage,
+      "Assessment of residential damage in seven settlements impacted by Kakhovka dam flooding", 2023. Method by
+      Molfarion, code in <a href="https://github.com/talokin1/BreachClock/tree/damage/src/damage">src/damage</a>.</p>
+  </main>
+
+  <script>
+    // Every number on this page is read from the result files of the runs (data/damage/*.json).
+    (function () {
+      var n0 = function (x) { return Number(x).toLocaleString("en"); };
+      var pct = function (x) { return Math.round(x * 100) + "%"; };
+      var f2 = function (x) { return Number(x).toFixed(2); };
+      var get = function (u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error(u); return r.json(); }); };
+      Promise.all([get("../data/damage/poland_2024.json"), get("../data/damage/kakhovka_2023.json")]).then(function (d) {
+        var p = d[0], k = d[1], b = p.pooled.sentinel2.building, g = p.pooled.sentinel2.by_grade;
+        document.getElementById("kpis").innerHTML =
+          "<div><b id='kpi-pod'>" + pct(b.POD) + "</b><span>of affected buildings found: " + n0(b.hits) + " of " + n0(b.reference_affected) + "</span></div>" +
+          "<div><b id='kpi-destroyed'>" + g.Destroyed.flagged + " of " + g.Destroyed.n + "</b><span>destroyed buildings found</span></div>" +
+          "<div><b id='kpi-flagged'>" + pct(b.share_flagged) + "</b><span>of all " + n0(b.n) + " buildings flagged, so four in five need no first check</span></div>" +
+          "<div><b id='kpi-far'>" + pct(b.FAR) + "</b><span>of flagged buildings are not affected (false alarms)</span></div>";
+        document.getElementById("reading").textContent = "Of the flagged buildings " + pct(1 - b.FAR) + " are affected, against " +
+          (b.share_affected * 100).toFixed(1) + "% of all buildings. Adding Sentinel-1 radar finds " + pct(p.pooled.combined.building.POD) +
+          " but flags " + pct(p.pooled.combined.building.share_flagged) + " of all buildings.";
+        document.querySelector("#grades tbody").innerHTML = ["Destroyed", "Damaged", "Possibly damaged"].map(function (name) {
+          return "<tr><td>" + name + "</td><td class='num'>" + n0(g[name].n) + "</td><td class='num'>" + n0(g[name].flagged) + "</td><td class='num'>" + pct(g[name].rate) + "</td></tr>";
+        }).join("");
+        document.querySelector("#towns tbody").innerHTML = p.towns.slice().sort(function (a, c) { return c.sentinel2.CSI - a.sentinel2.CSI; }).map(function (t) {
+          var s = t.sentinel2;
+          return "<tr><td>" + t.name + "</td><td class='num'>" + n0(s.n) + "</td><td class='num'>" + n0(s.reference_affected) + "</td><td class='num'>" + f2(s.POD) +
+            "</td><td class='num'>" + f2(s.FAR) + "</td><td class='num'>" + f2(s.CSI) + "</td></tr>";
+        }).join("");
+        var c = k.comparison.sentinel2;
+        document.getElementById("kakhovka").textContent = "In the seven flooded settlements the method flags " + (c.flagged_share_settlements * 100).toFixed(1) +
+          "% of the built-up area. In six villages the flood did not reach it flags " + (c.flagged_share_controls * 100).toFixed(1) +
+          "%, more than in the flooded ones. The ranking of the settlements agrees with the reference only weakly (Spearman " + f2(c.spearman_rho) +
+          ", p " + f2(c.spearman_p) + "). The Polish numbers do not carry over to this event with the scenes that exist.";
+        document.querySelector("#settlements tbody").innerHTML = Object.keys(k.settlements).map(function (name) {
+          var s = k.settlements[name];
+          return "<tr><td>" + name + "</td><td class='num'>" + s.built_up_ha.toFixed(1) + "</td><td class='num'>" + s.signals.sentinel2.flagged_built_up_ha.toFixed(1) +
+            "</td><td class='num'>" + s.s2_after + "</td></tr>";
+        }).join("");
+        document.body.dataset.ready = "1";
+      }).catch(function (e) { document.getElementById("reading").textContent = "Could not load the results: " + e.message; });
+    })();
+  </script>
+</body>
+</html>

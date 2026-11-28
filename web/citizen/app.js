@@ -556,6 +556,7 @@
       $("actions").innerHTML = `<p class="muted loading" id="plan-loading">Loading the ${profile === "walk" ? "walking" : "driving"} plan…</p>`;
       try {
         state.plans[profile] = await BC.loadPlan(`${DATA}/${profile}`, `${DATA}/car`);
+        state.plans[profile].setOperator(BC.operator.load()); // areas the operator set on the console
       } finally { state.loading = false; }
     }
     state.plan = state.plans[profile];
@@ -563,6 +564,13 @@
     state.node = state.plan.nearest(state.home.lat, state.home.lon).index;
     if (state.layers) state.layers.setNetwork();
   }
+  // The operator changed the areas on the console (another tab of this browser): route again.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== BC.operator.key) return;
+    for (const plan of Object.values(state.plans)) plan.setOperator(BC.operator.load());
+    if (state.layers) state.layers.setOperator();
+    if (state.plan) render(true);
+  });
   async function setProfile(p) {
     if (p === state.profile) return;
     try {

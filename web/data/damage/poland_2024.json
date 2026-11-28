@@ -1,0 +1,349 @@
+{
+ "source": "docs/project/results/damage_poland_2024/summary_v3.json, branch damage",
+ "protocol": "configs/damage_protocol_v3.yaml",
+ "event": "Flood in South West Poland, September 2024, Copernicus EMS activation EMSR756",
+ "pooled": {
+  "sentinel2": {
+   "building": {
+    "n": 39817,
+    "reference_affected": 2528,
+    "flagged": 7903,
+    "hits": 2109,
+    "misses": 419,
+    "false_alarms": 5794,
+    "POD": 0.8343,
+    "FAR": 0.7331,
+    "CSI": 0.2534,
+    "share_flagged": 0.1985,
+    "share_affected": 0.0635
+   },
+   "block": {
+    "n": 6960,
+    "reference_affected": 572,
+    "flagged": 2410,
+    "hits": 520,
+    "misses": 52,
+    "false_alarms": 1890,
+    "POD": 0.9091,
+    "FAR": 0.7842,
+    "CSI": 0.2112,
+    "share_flagged": 0.3463,
+    "share_affected": 0.0822
+   },
+   "by_grade": {
+    "Destroyed": {
+     "n": 80,
+     "flagged": 72,
+     "rate": 0.9
+    },
+    "Damaged": {
+     "n": 609,
+     "flagged": 503,
+     "rate": 0.8259
+    },
+    "Possibly damaged": {
+     "n": 1839,
+     "flagged": 1534,
+     "rate": 0.8341
+    },
+    "not affected": {
+     "n": 37289,
+     "flagged": 5794,
+     "rate": 0.1554
+    }
+   }
+  },
+  "combined": {
+   "building": {
+    "n": 39817,
+    "reference_affected": 2528,
+    "flagged": 16144,
+    "hits": 2369,
+    "misses": 159,
+    "false_alarms": 13775,
+    "POD": 0.9371,
+    "FAR": 0.8533,
+    "CSI": 0.1453,
+    "share_flagged": 0.4055,
+    "share_affected": 0.0635
+   },
+   "block": {
+    "n": 6960,
+    "reference_affected": 572,
+    "flagged": 4259,
+    "hits": 554,
+    "misses": 18,
+    "false_alarms": 3705,
+    "POD": 0.9685,
+    "FAR": 0.8699,
+    "CSI": 0.1295,
+    "share_flagged": 0.6119,
+    "share_affected": 0.0822
+   },
+   "by_grade": {
+    "Destroyed": {
+     "n": 80,
+     "flagged": 75,
+     "rate": 0.9375
+    },
+    "Damaged": {
+     "n": 609,
+     "flagged": 583,
+     "rate": 0.9573
+    },
+    "Possibly damaged": {
+     "n": 1839,
+     "flagged": 1711,
+     "rate": 0.9304
+    },
+    "not affected": {
+     "n": 37289,
+     "flagged": 13775,
+     "rate": 0.3694
+    }
+   }
+  }
+ },
+ "towns": [
+  {
+   "name": "Klodzko",
+   "image": "WorldView-3 2024-09-23T09:45:00",
+   "sentinel2": {
+    "n": 6424,
+    "reference_affected": 42,
+    "flagged": 595,
+    "hits": 34,
+    "misses": 8,
+    "false_alarms": 561,
+    "POD": 0.8095,
+    "FAR": 0.9429,
+    "CSI": 0.0564,
+    "share_flagged": 0.0926,
+    "share_affected": 0.0065
+   },
+   "combined": {
+    "n": 6424,
+    "reference_affected": 42,
+    "flagged": 1806,
+    "hits": 37,
+    "misses": 5,
+    "false_alarms": 1769,
+    "POD": 0.881,
+    "FAR": 0.9795,
+    "CSI": 0.0204,
+    "share_flagged": 0.2811,
+    "share_affected": 0.0065
+   }
+  },
+  {
+   "name": "Bystrzyca Klodzca",
+   "image": "WorldView-3 2024-09-23T09:45:00",
+   "sentinel2": {
+    "n": 3034,
+    "reference_affected": 9,
+    "flagged": 263,
+    "hits": 9,
+    "misses": 0,
+    "false_alarms": 254,
+    "POD": 1.0,
+    "FAR": 0.9658,
+    "CSI": 0.0342,
+    "share_flagged": 0.0867,
+    "share_affected": 0.003
+   },
+   "combined": {
+    "n": 3034,
+    "reference_affected": 9,
+    "flagged": 553,
+    "hits": 9,
+    "misses": 0,
+    "false_alarms": 544,
+    "POD": 1.0,
+    "FAR": 0.9837,
+    "CSI": 0.0163,
+    "share_flagged": 0.1823,
+    "share_affected": 0.003
+   }
+  },
+  {
+   "name": "Paczkow",
+   "image": "GeoEye-1 2024-09-24T09:23:00",
+   "sentinel2": {
+    "n": 3508,
+    "reference_affected": 34,
+    "flagged": 537,
+    "hits": 29,
+    "misses": 5,
+    "false_alarms": 508,
+    "POD": 0.8529,
+    "FAR": 0.946,
+    "CSI": 0.0535,
+    "share_flagged": 0.1531,
+    "share_affected": 0.0097
+   },
+   "combined": {
+    "n": 3508,
+    "reference_affected": 34,
+    "flagged": 1395,
+    "hits": 32,
+    "misses": 2,
+    "false_alarms": 1363,
+    "POD": 0.9412,
+    "FAR": 0.9771,
+    "CSI": 0.0229,
+    "share_flagged": 0.3977,
+    "share_affected": 0.0097
+   }
+  },
+  {
+   "name": "Nysa city",
+   "image": "GeoEye-1 2024-09-24T09:23:00",
+   "sentinel2": {
+    "n": 11873,
+    "reference_affected": 495,
+    "flagged": 2031,
+    "hits": 484,
+    "misses": 11,
+    "false_alarms": 1547,
+    "POD": 0.9778,
+    "FAR": 0.7617,
+    "CSI": 0.237,
+    "share_flagged": 0.1711,
+    "share_affected": 0.0417
+   },
+   "combined": {
+    "n": 11873,
+    "reference_affected": 495,
+    "flagged": 4603,
+    "hits": 490,
+    "misses": 5,
+    "false_alarms": 4113,
+    "POD": 0.9899,
+    "FAR": 0.8935,
+    "CSI": 0.1063,
+    "share_flagged": 0.3877,
+    "share_affected": 0.0417
+   }
+  },
+  {
+   "name": "Kamieniec Zabkowicki",
+   "image": "WorldView-3 2024-09-23T09:44:00",
+   "sentinel2": {
+    "n": 3815,
+    "reference_affected": 42,
+    "flagged": 492,
+    "hits": 36,
+    "misses": 6,
+    "false_alarms": 456,
+    "POD": 0.8571,
+    "FAR": 0.9268,
+    "CSI": 0.0723,
+    "share_flagged": 0.129,
+    "share_affected": 0.011
+   },
+   "combined": {
+    "n": 3815,
+    "reference_affected": 42,
+    "flagged": 1126,
+    "hits": 39,
+    "misses": 3,
+    "false_alarms": 1087,
+    "POD": 0.9286,
+    "FAR": 0.9654,
+    "CSI": 0.0345,
+    "share_flagged": 0.2952,
+    "share_affected": 0.011
+   }
+  },
+  {
+   "name": "Ladek Zdroj",
+   "image": "GeoEye-1 2024-09-25T09:59:00",
+   "sentinel2": {
+    "n": 3387,
+    "reference_affected": 387,
+    "flagged": 1576,
+    "hits": 340,
+    "misses": 47,
+    "false_alarms": 1236,
+    "POD": 0.8786,
+    "FAR": 0.7843,
+    "CSI": 0.2095,
+    "share_flagged": 0.4653,
+    "share_affected": 0.1143
+   },
+   "combined": {
+    "n": 3387,
+    "reference_affected": 387,
+    "flagged": 2256,
+    "hits": 364,
+    "misses": 23,
+    "false_alarms": 1892,
+    "POD": 0.9406,
+    "FAR": 0.8387,
+    "CSI": 0.1597,
+    "share_flagged": 0.6661,
+    "share_affected": 0.1143
+   }
+  },
+  {
+   "name": "Stronie Slaskie",
+   "image": "GeoEye-1 2024-09-25T09:59:00",
+   "sentinel2": {
+    "n": 2587,
+    "reference_affected": 485,
+    "flagged": 811,
+    "hits": 406,
+    "misses": 79,
+    "false_alarms": 405,
+    "POD": 0.8371,
+    "FAR": 0.4994,
+    "CSI": 0.4562,
+    "share_flagged": 0.3135,
+    "share_affected": 0.1875
+   },
+   "combined": {
+    "n": 2587,
+    "reference_affected": 485,
+    "flagged": 1658,
+    "hits": 469,
+    "misses": 16,
+    "false_alarms": 1189,
+    "POD": 0.967,
+    "FAR": 0.7171,
+    "CSI": 0.2802,
+    "share_flagged": 0.6409,
+    "share_affected": 0.1875
+   }
+  },
+  {
+   "name": "Glucholazy",
+   "image": "GeoEye-1 2024-09-24T09:23:00",
+   "sentinel2": {
+    "n": 5189,
+    "reference_affected": 1034,
+    "flagged": 1598,
+    "hits": 771,
+    "misses": 263,
+    "false_alarms": 827,
+    "POD": 0.7456,
+    "FAR": 0.5175,
+    "CSI": 0.4143,
+    "share_flagged": 0.308,
+    "share_affected": 0.1993
+   },
+   "combined": {
+    "n": 5189,
+    "reference_affected": 1034,
+    "flagged": 2747,
+    "hits": 929,
+    "misses": 105,
+    "false_alarms": 1818,
+    "POD": 0.8985,
+    "FAR": 0.6618,
+    "CSI": 0.3257,
+    "share_flagged": 0.5294,
+    "share_affected": 0.1993
+   }
+  }
+ ]
+}

@@ -49,7 +49,11 @@ def test_home_links_to_both_apps_and_keeps_the_licence_line(browser, web_server)
         assert not re.search(r"[€$£]|@|\bprice|\bper month|\bsubscription", who, re.I)
         before = page.eval_on_selector_all("#before-breach a", "els => els.map(a => a.getAttribute('href'))")
         assert before == ["citizen/?event=0&case=oleshky", "console/?case=oleshky&t=0"]
-        assert "Confirm the breach, get alerts per town" in page.text_content("#try")
+        assert "Set an evacuation point" in page.text_content("#try")
+        assert "mode=" not in page.inner_html("main")
+        links = page.eval_on_selector_all("#space a", "els => els.map(a => a.getAttribute('href'))")
+        assert "panel=alerts" in links[1] and "panel=reports" in links[2]
+        assert page.get_attribute("#try a[href^='damage/']", "href") == "damage/"
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
         # every internal link points at a page that exists
@@ -91,12 +95,12 @@ def test_home_numbers_are_the_ones_the_console_shows(browser, web_server):
         page.wait_for_selector("body[data-ready='1']", timeout=60000)
         towns = {r[0]: r[1:] for r in page.eval_on_selector_all(
             "#towns tbody tr", "rows => rows.map(r => [...r.cells].map(c => c.textContent.trim()))")}
-        zone_a = page.text_content("#zones tr[data-zone='A'] td:last-child").strip()
+        zone_a = page.text_content("#ranking tbody tr:first-child td:nth-child(2)").strip()
     finally:
         ctx.close()
     # the headline claim: the share of Oleshky streets cut off early, as the Towns table shows it
     assert f"{towns['Oleshky'][2]} of flooded streets in Oleshky" in home
-    # the story: the earliest zone A deadline and first water on the roads of each town, copied exactly
+    # the story: the earliest deadline of the plan and first water on the roads of each town, copied exactly
     assert f"leave by {zone_a}" in home
     for town in ("Oleshky", "Hola Prystan", "Kherson"):
         assert f"of {town} at {towns[town][0]}" in home, town
@@ -155,3 +159,37 @@ def test_site_has_no_absolute_paths_so_it_works_under_a_pages_subfolder():
         text = (WEB / f).read_text("utf-8")
         for bad in ('href="/', 'src="/', '"start_url": "/'):
             assert bad not in text, f"{f} has an absolute path: {bad}"
+
+
+def test_damage_page_shows_the_numbers_of_the_result_files(browser, web_server):
+    import json
+    poland = json.loads((WEB / "data" / "damage" / "poland_2024.json").read_text("utf-8"))
+    kakhovka = json.loads((WEB / "data" / "damage" / "kakhovka_2023.json").read_text("utf-8"))
+    b = poland["pooled"]["sentinel2"]["building"]
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(f"{web_server}/damage/")
+        page.wait_for_selector("body[data-ready='1']", timeout=30000)
+        assert page.text_content("#kpi-pod").strip() == f"{round(b['POD'] * 100)}%"
+        assert page.text_content("#kpi-far").strip() == f"{round(b['FAR'] * 100)}%"
+        assert page.text_content("#kpi-destroyed").strip() == "72 of 80"
+        assert f"{b['hits']:,} of {b['reference_affected']:,}" in page.text_content("#kpis")
+        assert len(page.query_selector_all("#towns tbody tr")) == len(poland["towns"]) == 8
+        assert len(page.query_selector_all("#settlements tbody tr")) == len(kakhovka["settlements"]) == 7
+        text = page.text_content("main")
+        # the case where the method fails is on the page, labelled as a hindcast
+        assert "No skill here" in text and "HINDCAST 2023" in text
+        c = kakhovka["comparison"]["sentinel2"]
+        assert f"{c['flagged_share_controls'] * 100:.1f}%" in page.text_content("#kakhovka")
+        assert "Copernicus Emergency Management Service" in text and "OpenStreetMap" in text
+        for img in page.query_selector_all(".figs img"):
+            assert (WEB / "damage" / img.get_attribute("src")).is_file()
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        page.click("#demo-home")
+        page.wait_for_selector("#open-console")
+        assert not errors
+    finally:
+        ctx.close()

@@ -51,6 +51,16 @@
   function blankStyle(bg) {
     return { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": bg } }] };
   }
+  // The console draws on an OpenStreetMap raster basemap, as the routing module's own page does.
+  // "?tiles=0" leaves it out (tests, a venue without a network).
+  function osmStyle(bg) {
+    const style = blankStyle(bg);
+    if (new URLSearchParams(global.location.search).get("tiles") === "0") return style;
+    style.sources.osm = { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19,
+      attribution: "© OpenStreetMap contributors" };
+    style.layers.push({ id: "osm", type: "raster", source: "osm" });
+    return style;
+  }
   // [[south, west], [north, east]] -> the four corners MapLibre wants for an image
   function corners(b) {
     const [[s, w], [n, e]] = b;
@@ -78,6 +88,36 @@
     });
   }
 
+  // Areas the operator draws on the console: circles of four kinds.
+  //   evac     evacuation point: routes end there when it can be reached
+  //   blocked  nobody may enter (occupied ground, road works); people inside may still leave
+  //   safe     dry ground the operator adds to the safe zone
+  //   unsafe   ground the operator takes out of the safe zone
+  // Kept in this browser, so the resident app on the same device routes with them.
+  const OP_KEY = "bc.operator.v1";
+  const OP_KINDS = ["evac", "blocked", "safe", "unsafe"];
+  const operator = {
+    load() {
+      try {
+        const list = JSON.parse(global.localStorage.getItem(OP_KEY) || "[]");
+        return Array.isArray(list) ? list.filter((a) => a && OP_KINDS.includes(a.kind) &&
+          Number.isFinite(a.lat) && Number.isFinite(a.lon) && a.r > 0) : [];
+      } catch (e) { return []; }
+    },
+    save(list) { try { global.localStorage.setItem(OP_KEY, JSON.stringify(list)); } catch (e) { /* private mode */ } },
+    key: OP_KEY,
+  };
+  function circleRing(a, steps = 64) {
+    const k = Math.cos((a.lat * Math.PI) / 180), ring = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * 2 * Math.PI;
+      ring.push([a.lon + (a.r * Math.cos(t)) / (111320 * k), a.lat + (a.r * Math.sin(t)) / 111320]);
+    }
+    return ring;
+  }
+  const inArea = (a, lat, lon) =>
+    Math.hypot((lon - a.lon) * Math.cos((a.lat * Math.PI) / 180), lat - a.lat) * 111320 <= a.r;
+
   const DRIER_BY_M = 0.1; // a refuge has to be at least this much drier than where the person stands
 
   class Plan {
@@ -89,9 +129,15 @@
       this.count = this.n.lat.length;
       this.breach = meta.breach_time ? new Date(meta.breach_time) : null;
       this.tz = meta.tz || undefined;
-      this.blocked = new Map(); // edge index -> second from which a confirmed report closes it
       this.wet = null;
       this.water = null;
+      this.areas = [];          // operator areas
+      this.noEntry = null;      // node -> 1 inside a blocked area
+      this.evacOf = null;       // node -> index of its evacuation area + 1
+      this.safeEff = this.n.safe; // safe and dry ground as routing targets, after the operator's changes
+      this.dryEff = this.n.dry;
+      this._worse = false;      // the operator closed or removed something: deadlines are checked again
+      this._deadlines = new Map();
       this._adjacency();
       let last = 0;
       for (const c of this.e.close_s) if (c !== null && c > last) last = c;
@@ -132,17 +178,93 @@
       }
       this.adj = { start, to, edge };
     }
-    closeOf(edge) {
-      const c = this.e.close_s[edge];
-      const b = this.blocked.get(edge);
-      if (b === undefined) return c;
-      return c === null ? b : Math.min(c, b);
-    }
+    closeOf(edge) { return this.e.close_s[edge]; }
     streetOf(node) { return this.streets[this.n.street[node]] || ""; }
+
+    // ---------- operator areas ----------
+    // Water reaches this road point in some scenario.
+    floods(i) { return this.n.deadline[i] !== null || (this.n.water_depth[i] || 0) > 0; }
+    setOperator(areas) {
+      const n = this.n, count = this.count;
+      this.areas = (areas || []).map((a) => ({ ...a, nodes: 0, usable: 0 }));
+      this._deadlines.clear();
+      const by = (kind) => this.areas.filter((a) => a.kind === kind);
+      const blocked = by("blocked"), evac = by("evac"), add = by("safe"), cut = by("unsafe");
+      this._worse = blocked.length > 0 || cut.length > 0;
+      if (!this.areas.length) {
+        this.noEntry = this.evacOf = null;
+        this.safeEff = n.safe;
+        this.dryEff = n.dry;
+        return;
+      }
+      this.noEntry = blocked.length ? new Uint8Array(count) : null;
+      this.evacOf = evac.length ? new Int32Array(count) : null;
+      this.safeEff = new Uint8Array(count);
+      this.dryEff = new Uint8Array(count);
+      for (let i = 0; i < count; i++) {
+        const lat = n.lat[i], lon = n.lon[i];
+        let safe = n.safe[i] ? 1 : 0, dry = n.dry && n.dry[i] ? 1 : 0;
+        // only ground the water never reaches can be safe or an evacuation point
+        const usable = dry === 1 && !this.floods(i);
+        for (const a of add) if (inArea(a, lat, lon)) { a.nodes++; if (usable) { a.usable++; safe = 1; } }
+        for (const a of cut) if (inArea(a, lat, lon)) { a.nodes++; if (safe || dry) a.usable++; safe = 0; dry = 0; }
+        let shut = false;
+        for (const a of blocked) if (inArea(a, lat, lon)) { a.nodes++; a.usable++; shut = true; }
+        if (shut) { this.noEntry[i] = 1; safe = 0; dry = 0; }
+        for (let k = 0; k < evac.length; k++) {
+          if (!inArea(evac[k], lat, lon)) continue;
+          evac[k].nodes++;
+          if (usable && !shut) { evac[k].usable++; if (!this.evacOf[i]) this.evacOf[i] = this.areas.indexOf(evac[k]) + 1; }
+        }
+        this.safeEff[i] = safe;
+        this.dryEff[i] = dry;
+      }
+    }
+    // Is any way out of the flood still open for a departure at this second?
+    _outAt(i, t) {
+      const target = this._target(this.search(i, t), i);
+      return !!target && target.out;
+    }
+    // The departure deadline. It is the plan's, unless the operator closed ground or took safe
+    // ground away: then the latest departure that still gets out is searched again on the plan's
+    // road closures, the plan's margin is taken off, and the earlier of the two is shown.
+    deadlineOf(i) {
+      const planned = this.n.deadline[i];
+      if (planned === null || !this._worse) return planned;
+      if (this._deadlines.has(i)) return this._deadlines.get(i);
+      const margin = this.meta.margin_s || 0;
+      let out = planned;
+      if (!this._outAt(i, planned + margin - 1)) {
+        if (!this._outAt(i, 0)) out = 0;
+        else {
+          let lo = 0, hi = planned + margin;
+          while (hi - lo > 1) { const mid = (lo + hi) / 2; if (this._outAt(i, mid)) lo = mid; else hi = mid; }
+          out = Math.max(0, Math.min(planned, Math.floor(lo - margin)));
+        }
+      }
+      this._deadlines.set(i, out);
+      return out;
+    }
+    areasGeoJSON() {
+      return { type: "FeatureCollection", features: this.areas.map((a) => ({ type: "Feature",
+        properties: { kind: a.kind, id: a.id }, geometry: { type: "Polygon", coordinates: [circleRing(a)] } })) };
+    }
+    // road pieces nobody may enter
+    blockedGeoJSON() {
+      const n = this.n, e = this.e, features = [];
+      if (this.noEntry) {
+        for (let i = 0; i < e.u.length; i++) {
+          if (!this.noEntry[e.u[i]] && !this.noEntry[e.v[i]]) continue;
+          features.push({ type: "Feature", properties: {},
+            geometry: { type: "LineString", coordinates: [[n.lon[e.u[i]], n.lat[e.u[i]]], [n.lon[e.v[i]], n.lat[e.v[i]]]] } });
+        }
+      }
+      return { type: "FeatureCollection", features };
+    }
 
     // The route somebody still has at this moment: a fresh search over the roads not yet closed.
     search(start, departAt) {
-      const count = this.count, adj = this.adj, travel = this.e.travel_s;
+      const count = this.count, adj = this.adj, travel = this.e.travel_s, shut = this.noEntry;
       const arrive = new Float64Array(count).fill(Infinity);
       const prev = new Int32Array(count).fill(-1);
       const prevEdge = new Int32Array(count).fill(-1);
@@ -187,6 +309,7 @@
           if (closes !== null && t >= closes) continue; // rule 3: enter the edge before it closes
           const next = t + travel[ed];
           const v = adj.to[k];
+          if (shut && shut[v] && !shut[u]) continue; // a blocked area can be left, not entered
           if (next < arrive[v]) { arrive[v] = next; prev[v] = u; prevEdge[v] = ed; push(next, v); }
         }
       }
@@ -204,9 +327,12 @@
         }
         return best < 0 ? null : { node: best, arrive: bestTime };
       };
-      const toSafe = nearest(n.safe);
+      // an evacuation point the operator set comes first, when it can still be reached
+      const toEvac = nearest(this.evacOf);
+      if (toEvac) return { ...toEvac, out: true, where: "evac", area: this.areas[this.evacOf[toEvac.node] - 1] };
+      const toSafe = nearest(this.safeEff);
       if (toSafe) return { ...toSafe, out: true, where: "safe" };
-      const toDry = nearest(n.dry);
+      const toDry = nearest(this.dryEff);
       if (toDry) return { ...toDry, out: true, where: "dry" };
 
       const standable = this.meta.refuge_max_depth_m;
@@ -231,14 +357,16 @@
         node: i, now,
         street: this.streetOf(i),
         lonlat: [n.lon[i], n.lat[i]],
-        deadline: n.deadline[i],
+        deadline: this.deadlineOf(i),
+        planned: n.deadline[i],
+        inBlocked: !!(this.noEntry && this.noEntry[i]),
         rangeLow: n.range_low[i],
         rangeHigh: n.range_high[i],
         depth: n.water_depth[i],
         zone: n.zone[i],
         path: [], edges: [], coords: [], target: null, bottleneck: null, via: "", names: [], lengthM: 0, travelS: 0,
       };
-      if (n.safe[i]) return { ...base, kind: "safe" };
+      if (this.safeEff[i]) return { ...base, kind: "safe" };
       // No deadline and dry ground: the street itself is not in danger.
       if (base.deadline === null && n.dry && n.dry[i]) return { ...base, kind: "dry" };
 
@@ -267,7 +395,7 @@
         ...base, kind, target, path, edges, bottleneck, names, lengthM,
         via: names[names.length - 1] || "",
         travelS: target.arrive - now,
-        destination: this.streetOf(target.node),
+        destination: target.area ? target.area.name : this.streetOf(target.node),
         coords: path.map((p) => [n.lon[p], n.lat[p]]),
       };
     }
@@ -329,19 +457,6 @@
       const minute = w.minute[row * w.canvas.width + col];
       return minute < 0 ? null : minute * 60;
     }
-    // edges whose midpoint lies within a few metres of a reported segment
-    edgesNear(a, b, tolM = 25) {
-      const n = this.n, e = this.e, out = [];
-      const k = Math.cos((a[1] * Math.PI) / 180);
-      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      const half = Math.hypot((a[0] - b[0]) * k, a[1] - b[1]) * 111320 / 2 + tolM;
-      for (let i = 0; i < e.u.length; i++) {
-        const mx = (n.lon[e.u[i]] + n.lon[e.v[i]]) / 2, my = (n.lat[e.u[i]] + n.lat[e.v[i]]) / 2;
-        if (Math.hypot((mx - mid[0]) * k, my - mid[1]) * 111320 <= half) out.push(i);
-      }
-      return out;
-    }
-
     // ---------- layers ----------
     // The whole road network with the moment each piece closes (-1 when it never does).
     networkGeoJSON() {
@@ -371,8 +486,32 @@
       c.getContext("2d").putImageData(out, 0, 0);
       return c.toDataURL();
     }
+    // Safe ground as the plan has it, with the operator's changes: ground taken out is cleared,
+    // ground added is painted where neither the flood nor a river ever is.
+    paintSafe(hex, alpha) {
+      const s = this.safe, d = s.data, w = d.width, h = d.height;
+      const [r, g, b] = rgb(hex);
+      if (!s.canvas) { s.canvas = document.createElement("canvas"); s.canvas.width = w; s.canvas.height = h; }
+      const out = s.canvas.getContext("2d").createImageData(w, h);
+      const [[south, west], [north, east]] = s.bounds;
+      const add = this.areas.filter((a) => a.kind === "safe"), cut = this.areas.filter((a) => a.kind === "unsafe" || a.kind === "blocked");
+      for (let row = 0, p = 0; row < h; row++) {
+        const lat = north - ((row + 0.5) / h) * (north - south);
+        for (let col = 0; col < w; col++, p += 4) {
+          let on = d.data[p + 3] > 0;
+          if (add.length || cut.length) {
+            const lon = west + ((col + 0.5) / w) * (east - west);
+            if (!on) for (const a of add) if (inArea(a, lat, lon) && this.arrivalS(lat, lon) === null && !this.isWet(lat, lon)) { on = true; break; }
+            if (on) for (const a of cut) if (inArea(a, lat, lon)) { on = false; break; }
+          }
+          if (on) { out.data[p] = r; out.data[p + 1] = g; out.data[p + 2] = b; out.data[p + 3] = alpha; }
+        }
+      }
+      s.canvas.getContext("2d").putImageData(out, 0, 0);
+      return s.canvas;
+    }
     // The flood at one moment: every pixel knows the minute its water arrives.
-    paintWater(now, hexOld, hexFresh) {
+    paintWater(now, hexOld, hexFresh, alphaOld = 235, alphaFresh = 235) {
       const w = this.water;
       if (!w) return null;
       const [r1, g1, b1] = rgb(hexOld), [r2, g2, b2] = rgb(hexFresh);
@@ -382,7 +521,7 @@
         const minute = w.minute[i];
         if (minute < 0 || minute > nowMinute) { px[p + 3] = 0; continue; }
         const fresh = nowMinute - minute < 30; // the leading edge
-        px[p] = fresh ? r2 : r1; px[p + 1] = fresh ? g2 : g1; px[p + 2] = fresh ? b2 : b1; px[p + 3] = 235;
+        px[p] = fresh ? r2 : r1; px[p + 1] = fresh ? g2 : g1; px[p + 2] = fresh ? b2 : b1; px[p + 3] = fresh ? alphaFresh : alphaOld;
       }
       w.canvas.getContext("2d").putImageData(w.pixels, 0, 0);
       return w.canvas;
@@ -414,48 +553,79 @@
     return plan;
   }
 
-  // A CAMF ellipse as a polygon ring.
-  function ellipse(el, steps = 72) {
-    const k = Math.cos((el.centre_lat * Math.PI) / 180);
-    const az = (el.azimuth_deg_from_east * Math.PI) / 180;
-    const ring = [];
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * 2 * Math.PI;
-      const x = el.semi_major_km * Math.cos(a), y = el.semi_minor_km * Math.sin(a);
-      const ex = x * Math.cos(az) - y * Math.sin(az), ny = x * Math.sin(az) + y * Math.cos(az);
-      ring.push([el.centre_lon + ex / (111.32 * k), el.centre_lat + ny / 111.32]);
-    }
-    return ring;
-  }
-
-  // Layers both clients draw the same way: land, safe ground, rivers, flood, roads, route.
-  // Returns {setTime, setRoute, repaint}.
-  function addPlanLayers(map, plan) {
+  // Layers both clients draw: safe ground, rivers, flood, roads, the operator's areas, route.
+  // opts.routing: the look of the routing module's own page, for the console: an OpenStreetMap
+  // basemap under the plan, blue water, roads coloured by the hours they have left.
+  const ROUTING = {
+    hours: [1, 3, 6, 12, 24],
+    colours: ["#c0392b", "#e67e22", "#f1c40f", "#27ae60", "#1f9d8f", "#1f5fbf"],
+    closed: "#3a3f46", water: "#1e6eff", fresh: "#78beff", safe: "#289650", route: "#111111", refuge: "#8e44ad",
+    blocked: "#c0392b", evac: "#0b7a3b",
+  };
+  function addPlanLayers(map, plan, opts) {
     const v = cssVar;
+    const routing = !!(opts && opts.routing);
     const img = (id, url, bounds) => {
       map.addSource(id, { type: "image", url, coordinates: corners(bounds) });
       map.addLayer({ id, type: "raster", source: id, paint: { "raster-fade-duration": 0, "raster-resampling": "nearest" } });
     };
-    img("safe", Plan.tint(plan.safe.data, v("--way-ink"), 22), plan.safe.bounds);
-    img("standing", Plan.tint(plan.wet.data, v("--river"), 255), plan.wet.bounds);
-    plan.paintWater(0, v("--water-all"), v("--river"));
-    map.addSource("water", { type: "canvas", canvas: plan.water.canvas, coordinates: corners(plan.water.bounds), animate: false });
-    map.addLayer({ id: "water", type: "raster", source: "water", paint: { "raster-fade-duration": 0, "raster-resampling": "nearest" } });
+    const canvas = (id, cv, bounds, opacity) => {
+      map.addSource(id, { type: "canvas", canvas: cv, coordinates: corners(bounds), animate: false });
+      map.addLayer({ id, type: "raster", source: id,
+        paint: { "raster-fade-duration": 0, "raster-resampling": "nearest", "raster-opacity": opacity } });
+    };
+    // a canvas source uploads its picture only while it plays: one frame, then pause
+    const refresh = (id) => {
+      const src = map.getSource(id);
+      src.play();
+      map.once("render", () => src.pause());
+      map.triggerRepaint();
+    };
+    const paintSafe = () => (routing ? plan.paintSafe(ROUTING.safe, 80) : plan.paintSafe(v("--way-ink"), 22));
+    const paintWater = (t) => (routing
+      ? plan.paintWater(t, ROUTING.water, ROUTING.fresh, 170, 230)
+      : plan.paintWater(t, v("--water-all"), v("--river")));
+    canvas("safe", paintSafe(), plan.safe.bounds, 1);
+    if (!routing) img("standing", Plan.tint(plan.wet.data, v("--river"), 255), plan.wet.bounds);
+    paintWater(0);
+    canvas("water", plan.water.canvas, plan.water.bounds, routing ? 0.6 : 1);
     map.addSource("roads", { type: "geojson", data: plan.networkGeoJSON() });
     const line = { "line-cap": "butt", "line-join": "miter" };
     const width = ["interpolate", ["linear"], ["zoom"], 9, 0.4, 12, 1.2, 15, 3];
     map.addLayer({ id: "roads", type: "line", source: "roads", layout: line, paint: { "line-color": v("--road"), "line-width": width } });
-    map.addLayer({ id: "roads-closed", type: "line", source: "roads", layout: line,
-      paint: { "line-color": v("--act-ink"), "line-width": width, "line-dasharray": [2, 1.4] } });
+    map.addLayer({ id: "roads-closed", type: "line", source: "roads", layout: line, paint: routing
+      ? { "line-color": ROUTING.closed, "line-width": width, "line-opacity": 0.6 }
+      : { "line-color": v("--act-ink"), "line-width": width, "line-dasharray": [2, 1.4] } });
+
+    // The operator's areas. Blocked: red wash, red dashes, its roads red. Evacuation point: a
+    // green ring. Safe ground added or removed shows in the safe layer itself, with a thin edge.
+    const red = routing ? ROUTING.blocked : v("--act-ink"), green = routing ? ROUTING.evac : v("--way-ink");
+    const kind = (k) => ["==", ["get", "kind"], k];
+    map.addSource("op-areas", { type: "geojson", data: plan.areasGeoJSON() });
+    map.addSource("op-roads", { type: "geojson", data: plan.blockedGeoJSON() });
+    map.addLayer({ id: "op-blocked-fill", type: "fill", source: "op-areas", filter: kind("blocked"), paint: { "fill-color": red, "fill-opacity": 0.16 } });
+    map.addLayer({ id: "op-roads", type: "line", source: "op-roads", layout: line,
+      paint: { "line-color": red, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 12, 2, 15, 4] } });
+    map.addLayer({ id: "op-blocked", type: "line", source: "op-areas", filter: kind("blocked"),
+      paint: { "line-color": red, "line-width": 2, "line-dasharray": [3, 2] } });
+    map.addLayer({ id: "op-evac-fill", type: "fill", source: "op-areas", filter: kind("evac"), paint: { "fill-color": green, "fill-opacity": 0.1 } });
+    map.addLayer({ id: "op-evac", type: "line", source: "op-areas", filter: kind("evac"), paint: { "line-color": green, "line-width": 3 } });
+    map.addLayer({ id: "op-safe", type: "line", source: "op-areas", filter: kind("safe"), paint: { "line-color": green, "line-width": 1.5 } });
+    map.addLayer({ id: "op-unsafe", type: "line", source: "op-areas", filter: kind("unsafe"),
+      paint: { "line-color": routing ? ROUTING.closed : v("--ink-2"), "line-width": 1.5, "line-dasharray": [2, 2] } });
+
     map.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-    map.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "square", "line-join": "round" },
-      paint: { "line-color": v("--route-casing"), "line-width": 10 } });
-    map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "square", "line-join": "round" },
-      paint: { "line-color": ["case", ["==", ["get", "out"], 1], v("--way-ink"), v("--ink")], "line-width": 6 } });
+    map.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": routing ? "round" : "square", "line-join": "round" },
+      paint: { "line-color": v("--route-casing"), "line-width": routing ? 9 : 10 } });
+    map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": routing ? "round" : "square", "line-join": "round" },
+      paint: { "line-color": routing ? ["case", ["==", ["get", "out"], 1], ROUTING.route, ROUTING.refuge]
+        : ["case", ["==", ["get", "out"], 1], v("--way-ink"), v("--ink")], "line-width": routing ? 5 : 6 } });
 
     // Roads. Before an event (t === null) nothing is closed: a road the flood will cut is
     // --road-later, a road that never floods is --road-never. During an event a closed road is a
     // red dash, a road that closes within soonS is --soon-ink, one that closes later --road-later.
+    // With opts.routing only the roads that close are drawn (the basemap carries the rest), in
+    // the colour of the hours they have left at the moment on the clock; a closed road is dark.
     // Restyling the whole network sends it to the GeoJSON worker again, so it happens at most once
     // per 5-minute step, and never while the previous restyle is still being built: the latest
     // request waits for it (coalesced, not queued).
@@ -464,6 +634,13 @@
       const now = t === null ? -1 : t;
       const closed = ["all", [">=", c, 0], ["<=", c, now]];
       map.setFilter("roads-closed", closed);
+      if (routing) {
+        map.setFilter("roads", ["all", [">=", c, 0], [">", c, now]]);
+        const step = ["step", ["-", c, now], ROUTING.colours[0]];
+        ROUTING.hours.forEach((h, i) => step.push(h * 3600, ROUTING.colours[i + 1]));
+        map.setPaintProperty("roads", "line-color", step);
+        return;
+      }
       map.setFilter("roads", ["!", closed]);
       map.setPaintProperty("roads", "line-color", t === null
         ? ["case", ["<", c, 0], v("--road-never"), v("--road-later")]
@@ -502,12 +679,8 @@
         last = minute;
         map.setLayoutProperty("water", "visibility", t === null ? "none" : "visible");
         if (t !== null) {
-          // repaint the canvas, then let the map upload it once
-          plan.paintWater(t, v("--water-all"), v("--river"));
-          const src = map.getSource("water");
-          src.play();
-          map.once("render", () => src.pause());
-          map.triggerRepaint();
+          paintWater(t);
+          refresh("water");
         }
       }
     }
@@ -520,10 +693,17 @@
       map.getSource("route").setData({ type: "FeatureCollection", features: coords && coords.length > 1
         ? [{ type: "Feature", properties: { out: out ? 1 : 0 }, geometry: { type: "LineString", coordinates: coords } }] : [] });
     }
+    // after plan.setOperator: the areas, their closed roads and the safe ground
+    function setOperator() {
+      map.getSource("op-areas").setData(plan.areasGeoJSON());
+      map.getSource("op-roads").setData(plan.blockedGeoJSON());
+      paintSafe();
+      refresh("safe");
+    }
     function setNetwork() { map.getSource("roads").setData(plan.networkGeoJSON()); }
-    return { setTime, setRoute, setNetwork };
+    return { setTime, setRoute, setOperator, setNetwork };
   }
 
-  global.BC = { esc, fmtDuration, fmtT, leftParts, initTheme, cssVar, blankStyle, corners, getJSON, getImageData,
-    loadPlan, Plan, ellipse, addPlanLayers };
+  global.BC = { esc, fmtDuration, fmtT, leftParts, initTheme, cssVar, blankStyle, osmStyle, corners, getJSON, getImageData,
+    loadPlan, Plan, addPlanLayers, operator, ROUTING };
 })(typeof window !== "undefined" ? window : globalThis);

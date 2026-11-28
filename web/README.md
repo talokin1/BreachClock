@@ -23,7 +23,7 @@ Address parameters:
 | `case=kherson` | both | opens one of the example places from `shared/cases.js`: the point and the moment |
 | `lat=46.63&lon=32.61` | both | opens any point of the plan |
 | `event=0` | resident app | shows the screen before an event |
-| `mode=live` or `mode=drill` | console | opens in that mode |
+| `tiles=0` | console | leaves out the OpenStreetMap basemap (tests, no network) |
 | `profile=walk` | console | opens the walking plan |
 | `demo=1` | console | runs the replay by itself |
 | `theme=dark` | both | dark theme |
@@ -41,7 +41,7 @@ Both clients read the Kakhovka hindcast of 2023 from `data/kakhovka/`. Nothing i
 | `*/index.json` | | road graph as flat arrays: nodes with `deadline`, `range_low`, `range_high`, `zone`, `safe`, `dry`, `water_depth`, edges with `travel_s` and `close_s`, street names |
 | `car/water.png` | | minute the water arrives in every cell, `minute = R * 256 + G` |
 | `car/safe.png`, `car/standing_water.png` | | safe ground, rivers and lakes |
-| `*/zones.geojson`, `*/streets.json`, `car/islands.geojson` | | zones A, B1, B2, C, deadlines per street, high ground the flood surrounds |
+| `*/streets.json`, `car/islands.geojson` | | deadlines per street, high ground the flood surrounds |
 | `alerts.json` | `outputs/team/final/ewss_camf_final.json` | 122-bit CAMF messages for Kherson, Oleshky and Hola Prystan |
 | `report.json` | `outputs/team/final/reroute_final.json` | the field report example and the deadline before and after it |
 | `osnma.json` | `outputs/team/galileo/osnma_results.json` | OSNMAlib runs: test vectors, forged signal, real-sky recording |
@@ -57,7 +57,19 @@ A hindcast has no "now". The resident app replays the event on its own clock, wh
 breach, 23 minutes before the deadline of the example house in Oleshky.
 
 Known gap: `alerts.json`, `report.json` and `stats.json` come from the earlier 15-scenario run, the plan on the map
-has 9 scenarios. Their times do not match the plan exactly.
+has 9 scenarios. Their times do not match the plan exactly. The field report no longer shows the deadlines from
+`report.json`: confirming it closes the road as a blocked area and the deadline is searched again on the plan.
+
+## Operator areas
+
+On the console the operator draws circles on the map: evacuation points, blocked areas, safe ground added and
+removed. They are kept in `localStorage` under `bc.operator.v1`, so the resident app in the same browser routes
+with them, and a second tab follows without a reload. The rules are in `shared/plan.js` (`setOperator`):
+a route ends at an evacuation point when one can be reached on ground the water never reaches; a blocked area
+can be left but not entered; safe ground is added only on dry ground. When ground is blocked or removed, the
+deadline is searched again on the plan's road closures with the plan's margin and the earlier one is shown.
+The console draws on an OpenStreetMap tile basemap in the look of the routing module's page; the resident app
+has no basemap and works offline.
 
 To update the data, copy the files again from the `routing` branch. When the API exists, only `DATA` in
 `citizen/app.js` and `console/app.js` changes.
@@ -75,3 +87,12 @@ python -m pytest tests/console tests/citizen tests/site
 `.github/workflows/pages.yml` publishes this folder to GitHub Pages on every push to `main` that touches `web/`.
 It runs only in the public repository `talokin1/BreachClock`, where Pages source must be "GitHub Actions".
 The site address is https://talokin1.github.io/BreachClock/.
+
+## Damage page
+
+`damage/index.html` shows the damage assessment from Sentinel of the `damage` branch (`src/damage`, by Molfarion):
+the flood in South West Poland in 2024 scored against the Copernicus EMS grading, and the Kakhovka 2023 hindcast,
+where the method has no skill. Every number is read from `data/damage/poland_2024.json` and
+`data/damage/kakhovka_2023.json`, which are cut from `docs/project/results/damage_*/summary_*.json` of that
+branch without computing anything. The two figures are copied from the same folder. Kakhovka is shown as totals
+per settlement on the right bank only.

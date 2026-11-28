@@ -6,8 +6,8 @@
   <meta name="description" content="BreachClock. Dam breach plans that tell every street when to leave and which road to take. Works offline.">
   <title>BreachClock</title>
   <link rel="icon" href="citizen/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="shared/tokens.css?v=10">
-  <link rel="stylesheet" href="home.css?v=10">
+  <link rel="stylesheet" href="shared/tokens.css?v=11">
+  <link rel="stylesheet" href="home.css?v=11">
 </head>
 <body>
   <header class="top">
@@ -17,6 +17,7 @@
       <a href="#how">How it works</a>
       <a href="#who">Who it is for</a>
       <a href="#try">What to try</a>
+      <a href="damage/">Damage assessment</a>
       <a href="https://github.com/talokin1/BreachClock">GitHub</a>
     </nav>
   </header>
@@ -55,7 +56,7 @@
     <section class="story" id="story">
       <p>Kakhovka dam, 6 June 2023, breach at 02:50 Kyiv time. BreachClock replays it street by street as a
         hindcast.</p>
-      <p class="more">In the plan by car, the first street in zone A has to leave by <b>06 Jun 06:46</b>. Water first
+      <p class="more">In the plan by car, the first street has to leave by <b>06 Jun 06:46</b>. Water first
         reaches the roads of Oleshky at 06 Jun 09:38, of Hola Prystan at 06 Jun 10:32 and of Kherson at
         06 Jun 11:08.</p>
     </section>
@@ -67,12 +68,12 @@
           <span>Copernicus DEM terrain under the flood model; Sentinel-1 and Sentinel-2 to check the flood extent.
             Each new Sentinel scene over the dam is meant to trigger a recompute.</span>
           <span class="do">See how it works</span></a>
-        <a href="console/?mode=live&amp;t=23400"><b>Galileo EWSS</b>
+        <a href="console/?t=23400&amp;town=Oleshky&amp;panel=alerts"><b>Galileo EWSS</b>
           <span>A 122-bit alert draft for each town, ready for an officer to approve.</span>
-          <span class="do">Press Confirm the breach to see the 122-bit drafts</span></a>
-        <a href="console/?mode=live&amp;t=25200"><b>Galileo OSNMA</b>
+          <span class="do">Open the draft for Oleshky and press Decode</span></a>
+        <a href="console/?t=25200&amp;case=oleshky&amp;panel=reports"><b>Galileo OSNMA</b>
           <span>A field report's position is authenticated before it changes the routes.</span>
-          <span class="do">Press Confirm on report R1 to see the routes change</span></a>
+          <span class="do">Press Confirm on report R1 to see the route change</span></a>
         <a href="citizen/"><b>Galileo positioning</b>
           <span>The phone finds its street and its way out offline.</span>
           <span class="do">Open the resident app, tap Places to try a street</span></a>
@@ -103,8 +104,9 @@
         </li>
         <li>
           <h3>A plan that works without a network</h3>
-          <p>The plan is stored on the phone and the position comes from Galileo. Civil protection gets zones and
-            alert drafts for the Galileo Emergency Warning Satellite Service. An officer approves them.</p>
+          <p>The plan is stored on the phone and the position comes from Galileo. Civil protection sets
+            evacuation points and blocked areas on the map and gets alert drafts for the Galileo Emergency
+            Warning Satellite Service. An officer approves them.</p>
         </li>
       </ol>
     </section>
@@ -120,8 +122,8 @@
         <div data-buyer="civil"><h3>Civil protection</h3>
           <p class="cmp"><span class="k">Today</span>The alert channels exist, but the content is missing, so
             warnings come late or vague.</p>
-          <p class="cmp new"><span class="k">With BreachClock</span>Zones and an alert draft per town, ready for
-            an officer to approve, and a drill mode for exercises.</p></div>
+          <p class="cmp new"><span class="k">With BreachClock</span>An alert draft per town, ready for an officer
+            to approve, and evacuation points and blocked areas the officer sets on the map.</p></div>
         <div data-buyer="resident"><h3>Residents</h3>
           <p class="cmp"><span class="k">Today</span>A flood map says when the house goes under water, not when to
             leave or by which road.</p>
@@ -136,13 +138,15 @@
       <h2>What to try</h2>
       <div class="try">
         <a href="console/?demo=1"><b>Operator console, self-running replay</b>
-          <span>Water moves down the Dnipro, roads close one by one, the officer confirms the breach, alert drafts appear and a field report changes the routes.</span></a>
+          <span>Water moves down the Dnipro and roads close one by one, coloured by the hours they have left.</span></a>
         <a href="console/?t=28800"><b>Click any street</b>
           <span>Its deadline, the road that is still open at that hour, and the road that closes first.</span></a>
-        <a href="console/?mode=live&amp;t=23400"><b>Confirm the breach, get alerts per town</b>
-          <span>Press Confirm the breach: drafts for Kherson, Oleshky and Hola Prystan appear with their 122-bit Galileo EWSS message and the area each one covers.</span></a>
-        <a href="console/?mode=drill&amp;t=23400"><b>Console in drill mode</b>
-          <span>The same screen for exercises, with the EXERCISE banner always visible.</span></a>
+        <a href="console/?case=oleshky"><b>Set an evacuation point</b>
+          <span>Press Evacuation point and click dry ground: the route of the street now ends there, in the console and in the resident app.</span></a>
+        <a href="console/?case=oleshky"><b>Block an area, change the safe ground</b>
+          <span>Mark ground nobody may enter, or add and remove safe ground. Routes and deadlines follow at once.</span></a>
+        <a href="damage/"><b>After the flood: damage from Sentinel</b>
+          <span>Which buildings to check first, from free Sentinel scenes, scored against the Copernicus EMS grading. With the case where it does not work.</span></a>
         <a href="citizen/"><b>Resident app, 23 minutes left</b>
           <span>Minutes left, the deadline, where to go and which road closes first.</span></a>
         <a href="citizen/?event=0"><b>Plan before an event</b>
@@ -161,7 +165,7 @@
     <a href="https://github.com/talokin1/BreachClock">Source and attribution</a>
   </footer>
 
-  <script src="shared/cases.js?v=10"></script>
+  <script src="shared/cases.js?v=11"></script>
   <script>
     document.getElementById("case-grid").innerHTML = (window.BC_CASES || []).map(function (c) {
       return '<div class="case" data-case="' + c.id + '"><span class="kind k-' + c.kind + '"></span><b>' + c.title + '</b>' +

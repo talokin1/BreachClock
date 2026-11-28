@@ -1,0 +1,331 @@
+{
+ "protocol": "configs/damage_protocol_kakhovka.yaml",
+ "event": "breach of the Kakhovka dam, 06.06.2023, HINDCAST 2023",
+ "reference": "REACH and UADamage, \"Assessment of residential damage in seven settlements impacted by Kakhovka dam flooding\", as of August 2023, high-resolution imagery and flood line mapping",
+ "settlements": {
+  "Antonivka": {
+   "built_up_ha": 183.34,
+   "valid_share_s2": 0.9348,
+   "s2_after": "2023-06-28",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 9.39,
+     "flagged_share": 0.0512
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 17.93,
+     "flagged_share": 0.0978
+    },
+    "combined": {
+     "flagged_built_up_ha": 22.38,
+     "flagged_share": 0.1221
+    }
+   }
+  },
+  "Komyshany": {
+   "built_up_ha": 302.37,
+   "valid_share_s2": 1.0,
+   "s2_after": "2023-06-28",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 14.68,
+     "flagged_share": 0.0485
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 57.43,
+     "flagged_share": 0.1899
+    },
+    "combined": {
+     "flagged_built_up_ha": 64.23,
+     "flagged_share": 0.2124
+    }
+   }
+  },
+  "Bilozerka": {
+   "built_up_ha": 332.93,
+   "valid_share_s2": 1.0,
+   "s2_after": "2023-06-28",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 18.84,
+     "flagged_share": 0.0566
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 66.37,
+     "flagged_share": 0.1994
+    },
+    "combined": {
+     "flagged_built_up_ha": 76.62,
+     "flagged_share": 0.2301
+    }
+   }
+  },
+  "Sadove": {
+   "built_up_ha": 67.32,
+   "valid_share_s2": 0.9466,
+   "s2_after": "2023-07-03",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 2.63,
+     "flagged_share": 0.0391
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 18.72,
+     "flagged_share": 0.2781
+    },
+    "combined": {
+     "flagged_built_up_ha": 19.8,
+     "flagged_share": 0.2941
+    }
+   }
+  },
+  "Lvove": {
+   "built_up_ha": 123.62,
+   "valid_share_s2": 0.9239,
+   "s2_after": "2023-06-18",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 0.41,
+     "flagged_share": 0.0033,
+     "footprints": 1927,
+     "footprints_flagged": 12
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 0.52,
+     "flagged_share": 0.0042,
+     "footprints": 1927,
+     "footprints_flagged": 9
+    },
+    "combined": {
+     "flagged_built_up_ha": 0.55,
+     "flagged_share": 0.0044,
+     "footprints": 1927,
+     "footprints_flagged": 15
+    }
+   }
+  },
+  "Olhivka": {
+   "built_up_ha": 65.37,
+   "valid_share_s2": 0.9843,
+   "s2_after": "2023-06-18",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 0.1,
+     "flagged_share": 0.0015,
+     "footprints": 1094,
+     "footprints_flagged": 6
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 0.05,
+     "flagged_share": 0.0008,
+     "footprints": 1094,
+     "footprints_flagged": 5
+    },
+    "combined": {
+     "flagged_built_up_ha": 0.11,
+     "flagged_share": 0.0017,
+     "footprints": 1094,
+     "footprints_flagged": 6
+    }
+   }
+  },
+  "Ivanivka": {
+   "built_up_ha": 66.31,
+   "valid_share_s2": 1.0,
+   "s2_after": "2023-06-18",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 9.07,
+     "flagged_share": 0.1368,
+     "footprints": 98,
+     "footprints_flagged": 49
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 18.03,
+     "flagged_share": 0.2719,
+     "footprints": 98,
+     "footprints_flagged": 56
+    },
+    "combined": {
+     "flagged_built_up_ha": 19.39,
+     "flagged_share": 0.2924,
+     "footprints": 98,
+     "footprints_flagged": 81
+    }
+   }
+  }
+ },
+ "controls": {
+  "control Розлив": {
+   "built_up_ha": 21.47,
+   "valid_share_s2": 1.0,
+   "s2_after": "2023-06-28",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 2.96,
+     "flagged_share": 0.1379
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 6.61,
+     "flagged_share": 0.3079
+    },
+    "combined": {
+     "flagged_built_up_ha": 8.45,
+     "flagged_share": 0.3936
+    }
+   }
+  },
+  "control Черешеньки": {
+   "built_up_ha": 8.35,
+   "valid_share_s2": 1.0,
+   "s2_after": "2023-06-28",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 0.0,
+     "flagged_share": 0.0
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 0.0,
+     "flagged_share": 0.0
+    },
+    "combined": {
+     "flagged_built_up_ha": 0.0,
+     "flagged_share": 0.0
+    }
+   }
+  },
+  "control Зорівка": {
+   "built_up_ha": 16.61,
+   "valid_share_s2": 0.9162,
+   "s2_after": "2023-06-18",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 0.55,
+     "flagged_share": 0.0331
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 3.96,
+     "flagged_share": 0.2384
+    },
+    "combined": {
+     "flagged_built_up_ha": 4.2,
+     "flagged_share": 0.2529
+    }
+   }
+  },
+  "control Знам’янка": {
+   "built_up_ha": 3.77,
+   "valid_share_s2": 1.0,
+   "s2_after": "2023-06-23",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 1.07,
+     "flagged_share": 0.2838
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 2.52,
+     "flagged_share": 0.6684
+    },
+    "combined": {
+     "flagged_built_up_ha": 2.89,
+     "flagged_share": 0.7666
+    }
+   }
+  },
+  "control Клапая": {
+   "built_up_ha": 33.2,
+   "valid_share_s2": 1.0,
+   "s2_after": "2023-06-23",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 1.99,
+     "flagged_share": 0.0599
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 10.0,
+     "flagged_share": 0.3012
+    },
+    "combined": {
+     "flagged_built_up_ha": 10.65,
+     "flagged_share": 0.3208
+    }
+   }
+  },
+  "control Надіївка": {
+   "built_up_ha": 69.37,
+   "valid_share_s2": 0.9997,
+   "s2_after": "2023-06-23",
+   "signals": {
+    "sentinel2": {
+     "flagged_built_up_ha": 9.95,
+     "flagged_share": 0.1434
+    },
+    "sentinel1": {
+     "flagged_built_up_ha": 38.72,
+     "flagged_share": 0.5582
+    },
+    "combined": {
+     "flagged_built_up_ha": 42.87,
+     "flagged_share": 0.618
+    }
+   }
+  }
+ },
+ "comparison": {
+  "sentinel2": {
+   "spearman_rho": 0.6429,
+   "spearman_p": 0.1194,
+   "flagged_built_up_ha_total": 55.12,
+   "reference_total": 1262,
+   "m2_per_reach_building": {
+    "Antonivka": 224.6,
+    "Komyshany": 369.8,
+    "Bilozerka": 651.9,
+    "Sadove": 324.7,
+    "Lvove": 95.3,
+    "Olhivka": 47.6,
+    "Ivanivka": 6976.9
+   },
+   "m2_per_reach_building_median": 324.7,
+   "flagged_share_settlements": 0.0483,
+   "flagged_share_controls": 0.1081
+  },
+  "sentinel1": {
+   "spearman_rho": 0.4286,
+   "spearman_p": 0.3374,
+   "flagged_built_up_ha_total": 179.05,
+   "reference_total": 1262,
+   "m2_per_reach_building": {
+    "Antonivka": 428.9,
+    "Komyshany": 1446.6,
+    "Bilozerka": 2296.5,
+    "Sadove": 2311.1,
+    "Lvove": 120.9,
+    "Olhivka": 23.8,
+    "Ivanivka": 13869.2
+   },
+   "m2_per_reach_building_median": 1446.6,
+   "flagged_share_settlements": 0.1569,
+   "flagged_share_controls": 0.4046
+  },
+  "combined": {
+   "spearman_rho": 0.75,
+   "spearman_p": 0.0522,
+   "flagged_built_up_ha_total": 203.08,
+   "reference_total": 1262,
+   "m2_per_reach_building": {
+    "Antonivka": 535.4,
+    "Komyshany": 1617.9,
+    "Bilozerka": 2651.2,
+    "Sadove": 2444.4,
+    "Lvove": 127.9,
+    "Olhivka": 52.4,
+    "Ivanivka": 14915.4
+   },
+   "m2_per_reach_building_median": 1617.9,
+   "flagged_share_settlements": 0.1779,
+   "flagged_share_controls": 0.4521
+  }
+ },
+ "source": "docs/project/results/damage_kakhovka_2023/summary_r2.json, branch damage"
+}

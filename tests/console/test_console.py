@@ -1,8 +1,13 @@
-"""Acceptance tests for the operator console (web/console), criteria AC-10.1 to AC-10.6.
+"""Acceptance tests for the operator console (web/console).
 
 They run on the Kakhovka hindcast of 2023 from the routing module (web/data/kakhovka).
 Breach at 02:50 Kyiv time on 6 June. The example house on Richna Street in Oleshky has the
 planned deadline 35918 s, shown as 06 Jun 12:48.
+
+The console has one view: the plan on the map of the routing module (OpenStreetMap basemap, blue
+water, roads coloured by the hours they have left) and the areas the operator draws: evacuation
+points, blocked areas, safe ground added and removed. The tests open it with "tiles=0", so no
+basemap tile is fetched.
 """
 
 from __future__ import annotations
@@ -13,18 +18,22 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[2] / "web" / "data" / "kakhovka"
 INDEX = json.loads((DATA / "car" / "index.json").read_text("utf-8"))
-REPORT = json.loads((DATA / "report.json").read_text("utf-8"))
 HOUSE = (46.62956, 32.71511)
 HOUSE_DEADLINE_S = 35918
-REPORT_T = int(REPORT["time_of_report_h"] * 3600)
+EVAC = (46.6130, 32.7250)      # safe ground south of the centre of Oleshky
+WET = (46.6105, 32.7420)       # ground the flood reaches
+BLOCK = (46.6235, 32.7175)     # on the planned way out of the house
 
 
-def open_console(browser, web_server, query=""):
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+def open_console(browser, web_server, query="", ctx=None):
+    own = ctx is None
+    if own:
+        ctx = browser.new_context(viewport={"width": 1440, "height": 900})
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(f"{web_server}/console/{query}")
+    sep = "&" if "?" in query else "?"
+    page.goto(f"{web_server}/console/{query}{sep}tiles=0")
     page.wait_for_selector("body[data-ready='1']", timeout=60000)
     page.wait_for_selector("body[data-map-ready='1']", timeout=60000)
     return ctx, page, errors
@@ -40,10 +49,23 @@ def select_house(page):
     page.evaluate("p => BreachClockConsole.select(p[0], p[1])", list(HOUSE))
 
 
-def go_live_and_confirm(page):
-    page.click("#mode-live")
-    page.click("#btn-confirm")
-    page.wait_for_selector("#zones")
+def card(page):
+    return page.evaluate("BreachClockConsole.card()")
+
+
+def add_area(page, kind, where, r=400, name=None):
+    return page.evaluate("a => BreachClockConsole.addArea(a[0], a[1], a[2], a[3], a[4])", [kind, where[0], where[1], r, name])
+
+
+def areas(page):
+    return page.evaluate("BreachClockConsole.areas()")
+
+
+def click_map_at(page, where):
+    xy = page.evaluate(
+        "p => { const m = document.querySelector('#map').getBoundingClientRect();"
+        " const q = BreachClockConsole.project(p[0], p[1]); return [m.left + q.x, m.top + q.y]; }", list(where))
+    page.mouse.click(xy[0], xy[1])
 
 
 def test_data_is_the_real_plan():
@@ -53,14 +75,13 @@ def test_data_is_the_real_plan():
     assert HOUSE_DEADLINE_S in INDEX["nodes"]["deadline"]
 
 
-def test_ac_10_1_plan_has_map_timeline_roads_by_closure_and_ranking(browser, web_server):
+def test_plan_has_map_timeline_roads_by_closure_and_ranking(browser, web_server):
     ctx, page, errors = open_console(browser, web_server)
     try:
         assert page.is_visible("#map canvas")
         assert page.is_visible("#slider")
         assert len(page.query_selector_all("#ranking tbody tr")) == 10
         assert len(page.query_selector_all("#towns tbody tr")) == 3
-        assert [z.get_attribute("data-zone") for z in page.query_selector_all("#zones .zone")] == ["A", "B1", "B2", "C"]
 
         set_time(page, 0)
         assert page.evaluate("BreachClockConsole.closedRoads()") == 0
@@ -75,131 +96,86 @@ def test_ac_10_1_plan_has_map_timeline_roads_by_closure_and_ranking(browser, web
         assert page.text_content("#t-rel").strip() == "T+8:00"
         assert page.text_content("#t-clock").strip() == "06 Jun 10:50"
         select_house(page)
-        card = page.evaluate("BreachClockConsole.card()")
-        assert card["kind"] == "leave" and card["deadline"] == HOUSE_DEADLINE_S
+        c = card(page)
+        assert c["kind"] == "leave" and c["deadline"] == HOUSE_DEADLINE_S
         assert page.text_content("#street-deadline").strip() == "06 Jun 12:48"
         assert "km" in page.text_content("#street-via")
 
         # later the same street has no way out: the route is searched again for that moment
         set_time(page, 12 * 3600)
-        assert page.evaluate("BreachClockConsole.card()")["kind"] != "leave"
+        assert card(page)["kind"] != "leave"
         assert not errors
     finally:
         ctx.close()
 
 
-def test_ac_10_2_confirm_shows_zones_alert_text_and_decoded_camf(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server)
+def test_one_view_no_modes_no_zones_no_alert_areas(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?mode=live&t=23400")
     try:
-        page.click("#mode-live")
-        assert page.get_attribute("body", "data-mode") == "live"
-        assert page.get_attribute("#mode-live", "aria-selected") == "true"
-        assert page.query_selector("#zones") is None
-        set_time(page, 900)
-        go_live_and_confirm(page)
-        assert [z.get_attribute("data-zone") for z in page.query_selector_all("#zones .zone")] == ["A", "B1", "B2", "C"]
-        towns = [t.get_attribute("data-town") for t in page.query_selector_all("#alerts .town")]
-        assert towns == ["Kherson", "Oleshky", "Hola Prystan"]
-        for town in towns:
-            page.click(f"#alerts .town[data-town='{town}']")
-            a = page.query_selector(f"#alert[data-town='{town}']")
-            assert a.get_attribute("data-type") == "Alert"
-            assert a.query_selector(".cap-text").text_content().strip()
-            assert "Draft, not sent" in a.query_selector(".draft").text_content()
-            assert a.query_selector(".camf-len").text_content() == "122"
-            bits = re.sub(r"\s", "", a.query_selector(".camf").text_content())
-            assert len(bits) == 122 and set(bits) <= {"0", "1"}
-            assert "hazard" in a.query_selector("dl.kv").inner_html()
-        page.click("#btn-approve")
-        assert "Approved at" in page.text_content("#alert-approved")
-        assert "approved the alert for Hola Prystan" in page.text_content("#log")
-        # six hours in, the update built from the operator readings replaces the alert
-        set_time(page, 6 * 3600)
-        assert page.get_attribute("#alert", "data-type") == "Update"
+        for gone in ("#mode-plan", "#mode-live", "#mode-drill", "#exercise-banner", "#zones", "#btn-confirm", "#log"):
+            assert page.query_selector(gone) is None, gone
+        text = page.text_content("body")
+        for word in ("Zone A", "Zone C", "Planned zone", "Alert area", "Evacuation point area", "EXERCISE", "Confirm the breach"):
+            assert word not in text, word
+        layers = page.evaluate("BreachClockConsole.layers()")
+        assert not [l for l in layers if "zone" in l or "ellipse" in l]
         assert not errors
     finally:
         ctx.close()
 
 
-def test_ac_10_3_report_with_trust_and_routes_update_after_confirmation(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server)
+def test_map_has_the_look_of_the_routing_module(browser, web_server):
+    # the basemap is OpenStreetMap unless the address says tiles=0
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
     try:
-        go_live_and_confirm(page)
-        set_time(page, 600)
-        assert page.query_selector_all(".flag") == []
-        set_time(page, REPORT_T)
-        assert len(page.query_selector_all(".flag[data-report='R1']")) == 1
-        text = page.text_content(".report")
-        assert "High trust" in text and "OSNMA" in text
-        assert page.evaluate("BreachClockConsole.blocked()") == 0
-
-        page.click("[data-confirm-report='R1']")
-        assert page.evaluate("BreachClockConsole.blocked()") > 0
-        result = page.text_content("#report-result")
-        assert REPORT["before_report"]["leave_by_local"][-5:] in result
-        assert REPORT["after_report"]["leave_by_local"][-5:] in result
-        assert REPORT["after_report"]["via"] in result
-        assert "confirmed" in page.get_attribute(".flag[data-report='R1']", "class").split()
-        assert "forged signal" in page.text_content("#osnma")
+        page.route(re.compile(r"tile\.openstreetmap\.org"), lambda r: r.abort())
+        page.goto(f"{web_server}/console/?t=36000")
+        page.wait_for_selector("body[data-map-ready='1']", timeout=60000)
+        assert "osm" in page.evaluate("BreachClockConsole.layers()")
+        assert "OpenStreetMap" in page.text_content(".maplibregl-ctrl-attrib")
+    finally:
+        ctx.close()
+    ctx, page, errors = open_console(browser, web_server, "?t=36000")
+    try:
+        layers = page.evaluate("BreachClockConsole.layers()")
+        assert "osm" not in layers
+        for layer in ("safe", "water", "roads", "roads-closed", "islands", "route"):
+            assert layer in layers, layer
+        look = page.evaluate("BreachClockConsole.look()")
+        # roads by the hours they have left: red within the hour, blue with more than a day
+        assert look["roads"][0] == "step"
+        assert look["roads"][2] == "#c0392b" and look["roads"][-1] == "#1f5fbf"
+        assert look["closed"] == "#3a3f46"
+        assert look["route"][2] == "#111111"
+        legend = page.text_content(".legend")
+        for entry in ("Water", "Arrived in the last 30 min", "Safe ground", "High ground", "Closes within 1 h",
+                      "1 to 3 h", "More than a day left", "Closed by water", "Route"):
+            assert entry in legend, entry
         assert not errors
     finally:
         ctx.close()
 
 
-def test_ac_10_4_action_log_shows_who_and_when(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server)
-    try:
-        go_live_and_confirm(page)
-        set_time(page, REPORT_T)
-        page.click("[data-confirm-report='R1']")
-        lines = [d.text_content() for d in page.query_selector_all("#log div")]
-        mine = [x for x in lines if "duty.officer" in x]
-        assert len(mine) == 2
-        assert mine[0].startswith("06 Jun 02:50 duty.officer confirmed the breach")
-        assert mine[1].startswith("06 Jun 08:50 duty.officer confirmed report R1")
-        assert any("report R1 received" in x for x in lines)
-        assert "Confirmed at 06 Jun 02:50 by duty.officer" in page.text_content("#confirmed-box")
-    finally:
-        ctx.close()
-
-
-def test_ac_10_5_demo_runs_end_to_end_without_intervention(browser, web_server):
+def test_demo_runs_end_to_end_without_intervention(browser, web_server):
     ctx, page, errors = open_console(browser, web_server, "?demo=1&fast=1")
     try:
         page.wait_for_selector("body[data-demo='done']", timeout=90000)
-        log = page.text_content("#log")
-        assert "confirmed the breach" in log and "confirmed report R1" in log
-        assert page.is_visible("#report-result")
+        assert page.evaluate("BreachClockConsole.time()") == 8 * 3600
+        assert card(page)["kind"] == "leave"
         assert not errors
     finally:
         ctx.close()
 
 
-def test_ac_10_6_attribution_and_hindcast_label_in_every_mode(browser, web_server):
+def test_attribution_and_hindcast_label(browser, web_server):
     ctx, page, errors = open_console(browser, web_server)
     try:
-        for mode in ("plan", "live", "drill"):
-            page.click(f"#mode-{mode}")
-            assert page.is_visible("#badge-hindcast")
-            assert page.text_content("#badge-hindcast").strip() == "HINDCAST 2023"
-            attr = page.text_content(".attr")
-            assert "Copernicus" in attr and "OpenStreetMap" in attr
-        map_attr = page.text_content(".maplibregl-ctrl-attrib")
-        assert "Copernicus" in map_attr and "OpenStreetMap" in map_attr
-    finally:
-        ctx.close()
-
-
-def test_drill_shows_exercise_banner_at_all_times(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server)
-    try:
-        assert not page.is_visible("#exercise-banner")
-        page.click("#mode-drill")
-        assert page.is_visible("#exercise-banner")
-        page.click("#btn-confirm")
-        set_time(page, 7200)
-        assert page.is_visible("#exercise-banner")
-        assert "(EXERCISE)" in page.text_content("#log")
+        assert page.is_visible("#badge-hindcast")
+        assert page.text_content("#badge-hindcast").strip() == "HINDCAST 2023"
+        attr = page.text_content(".attr")
+        assert "Copernicus" in attr and "OpenStreetMap" in attr
+        assert "Copernicus" in page.text_content(".maplibregl-ctrl-attrib")
     finally:
         ctx.close()
 
@@ -221,7 +197,7 @@ def test_light_theme_even_on_a_dark_device(browser, web_server):
     ctx = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
     page = ctx.new_page()
     try:
-        page.goto(f"{web_server}/console/")
+        page.goto(f"{web_server}/console/?tiles=0")
         page.wait_for_selector("body[data-ready='1']", timeout=60000)
         assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(255, 255, 255)"
     finally:
@@ -241,53 +217,7 @@ def test_ranking_is_sorted_by_the_deadline_it_shows(browser, web_server):
         assert any(s.startswith("Road ") for s in shown)
         # clicking a row selects a point of that street
         rows[0].click()
-        card = page.evaluate("BreachClockConsole.card()")
-        assert card["street"] == expected[0]["street"]
-        assert not errors
-    finally:
-        ctx.close()
-
-
-def test_legend_names_roads_by_closing_time(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server, "?t=0")
-    try:
-        legend = page.text_content(".legend")
-        for entry in ("Closed", "Closes within 3 h", "Will close later", "Never floods", "High ground", "Rivers and lakes"):
-            assert entry in legend
-        assert not page.is_visible(".legend .lg-alert")
-        go_live_and_confirm(page)
-        set_time(page, 900)
-        assert page.is_visible(".legend .lg-alert")
-        assert not errors
-    finally:
-        ctx.close()
-
-
-def test_street_card_names_the_zone_only(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server, "?case=highground")
-    try:
-        text = page.text_content("#street-card")
-        assert "Planned zone" in text
-        assert "a road out is open" not in text and "cut off" not in text
-        assert "Water arrives" not in text
-        assert not errors
-    finally:
-        ctx.close()
-
-
-def test_confirmed_report_is_shown_on_the_map_and_in_view(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server)
-    try:
-        go_live_and_confirm(page)
-        set_time(page, REPORT_T)
-        page.click("[data-confirm-report='R1']")
-        page.wait_for_timeout(1000)
-        result = page.text_content("#report-result")
-        assert REPORT["before_report"]["leave_by_local"] in result
-        assert REPORT["after_report"]["leave_by_local"] in result
-        box = page.query_selector("#report-result").bounding_box()
-        assert 0 <= box["y"] and box["y"] + box["height"] <= 900
-        assert page.evaluate("BreachClockConsole.card()") is not None
+        assert card(page)["street"] == expected[0]["street"]
         assert not errors
     finally:
         ctx.close()
@@ -296,12 +226,12 @@ def test_confirmed_report_is_shown_on_the_map_and_in_view(browser, web_server):
 def test_example_place_opens_from_the_address_and_from_the_list(browser, web_server):
     ctx, page, errors = open_console(browser, web_server, "?case=kherson")
     try:
-        card = page.evaluate("BreachClockConsole.card()")
-        assert card["kind"] == "leave" and card["deadline"] == 45566
+        c = card(page)
+        assert c["kind"] == "leave" and c["deadline"] == 45566
         assert page.text_content("#street-deadline").strip() == "06 Jun 15:29"
         assert page.evaluate("document.querySelector('#cases').value") == "kherson"
         page.select_option("#cases", "safe")
-        assert page.evaluate("BreachClockConsole.card()")["kind"] == "safe"
+        assert card(page)["kind"] == "safe"
         assert page.text_content("#street-deadline").strip() == "Safe ground"
         assert not errors
     finally:
@@ -313,50 +243,20 @@ def test_first_frame_has_the_route_and_the_roads_of_the_moment(browser, web_serv
     for query in ("?case=kherson", "?case=oleshky&t=0"):
         ctx, page, errors = open_console(browser, web_server, query)
         try:
-            assert page.evaluate("BreachClockConsole.card()")["kind"] == "leave"
+            assert card(page)["kind"] == "leave"
             assert page.evaluate("BreachClockConsole.mapShows()") == {"route": True, "roadsForNow": True}
             assert not errors
         finally:
             ctx.close()
 
 
-def test_card_after_a_field_report_does_not_contradict_itself(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server)
-    try:
-        go_live_and_confirm(page)
-        set_time(page, REPORT_T)
-        page.click("[data-confirm-report='R1']")
-        card = page.evaluate("BreachClockConsole.card()")
-        assert card["deadline"] == HOUSE_DEADLINE_S and card["bottleneck"] < HOUSE_DEADLINE_S
-        text = page.text_content("#street-card")
-        # the planned deadline is unchanged, and named as planned
-        assert page.text_content("#street-deadline").strip() == "06 Jun 12:48"
-        assert "Planned deadline" in text and "Leave by" not in text
-        assert "A field report closed a road on this route" in page.text_content("#street-cut")
-        assert "act" in page.get_attribute("#street-first", "class").split()
-        assert not errors
-    finally:
-        ctx.close()
-    # without a report the same street keeps "Leave by" and no note
-    ctx, page, errors = open_console(browser, web_server, f"?mode=live&t={REPORT_T}")
-    try:
-        select_house(page)
-        assert "Leave by" in page.text_content("#street-card")
-        assert page.query_selector("#street-cut") is None
-        assert not errors
-    finally:
-        ctx.close()
-
-
 def test_latest_scenario_columns_are_named_apart(browser, web_server):
     ctx, page, errors = open_console(browser, web_server, "?t=0")
     try:
-        assert "Earliest deadlines by street" in page.text_content(".panel")
+        assert "Earliest planned deadlines by street" in page.text_content(".panel")
         assert "Latest, any point on the street" in page.text_content("#ranking thead")
         select_house(page)
         assert "At this point, latest scenario" in page.text_content("#street-card")
-        assert "Road points in zone" in page.text_content("#zones thead")
-        assert "no deadline" in page.text_content("#zones tbody")
         assert "first tenth" in page.text_content(".panel")
         assert not errors
     finally:
@@ -384,85 +284,274 @@ def test_example_places_list_shows_the_place_not_cut(browser, web_server):
         ctx.close()
 
 
-def test_log_lists_the_received_report_before_the_operator_action(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server)
-    try:
-        go_live_and_confirm(page)
-        set_time(page, REPORT_T)
-        page.click("[data-confirm-report='R1']")
-        lines = [d.text_content() for d in page.query_selector_all("#log div")]
-        received = next(i for i, x in enumerate(lines) if "report R1 received" in x)
-        confirmed = next(i for i, x in enumerate(lines) if "confirmed report R1" in x)
-        assert received < confirmed
-        assert not errors
-    finally:
-        ctx.close()
-
-
-def test_switching_profile_keeps_the_street_and_the_operator_state(browser, web_server):
+def test_switching_profile_keeps_the_street_and_the_areas(browser, web_server):
     ctx, page, errors = open_console(browser, web_server, "?case=kherson")
     try:
+        add_area(page, "blocked", BLOCK, 250)
         page.click("#pf-walk")
         page.wait_for_url(re.compile(r"profile=walk"), timeout=60000)
         page.wait_for_selector("body[data-map-ready='1']", timeout=90000)
         assert page.evaluate("document.querySelector('#cases').value") == "kherson"
-        assert page.evaluate("BreachClockConsole.card()")["street"] == "Дорофєєва вулиця"
+        assert card(page)["street"] == "Дорофєєва вулиця"
+        assert [a["kind"] for a in areas(page)] == ["blocked"]
         assert not errors
     finally:
         ctx.close()
-    ctx, page, errors = open_console(browser, web_server)
+
+
+# ---------- operator areas ----------
+
+def test_operator_places_an_evacuation_point_with_the_mouse_and_the_route_ends_there(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky")
     try:
-        page.click("#mode-live")
+        before = card(page)
+        assert before["where"] == "safe" and page.get_attribute("body", "data-areas") == "0"
+        assert not page.is_visible(".legend .lg-op")
+        page.click("[data-tool='evac']")
+        assert page.get_attribute("[data-tool='evac']", "aria-pressed") == "true"
+        assert "Click the map to place" in page.text_content("#armed")
+        click_map_at(page, EVAC)
+        placed = areas(page)
+        assert len(placed) == 1 and placed[0]["kind"] == "evac" and placed[0]["usable"] > 0
+        assert placed[0]["name"] == "Evacuation point 1" and placed[0]["r"] == 400
+        # the click placed the area, it did not pick another street
+        after = card(page)
+        assert after["street"] == before["street"]
+        assert after["where"] == "evac" and after["destination"] == "Evacuation point 1"
+        assert after["end"] != before["end"]
+        # the route ends inside the circle
+        assert page.evaluate("p => BreachClockConsole.metres(p[0], p[1], p[2], p[3])",
+                             [after["end"][1], after["end"][0], EVAC[0], EVAC[1]]) <= 400
+        # the deadline is the plan's: an evacuation point only changes where the route ends
+        assert after["deadline"] == HOUSE_DEADLINE_S
+        assert "To Evacuation point 1 via" in page.text_content("#street-via")
+        assert page.get_attribute("#street-card", "data-where") == "evac"
+        assert page.is_visible(".legend .lg-op")
+        assert "Evacuation point 1" in page.text_content("#map .maplbl.area")
+        # renamed and resized in the panel
+        page.fill("[data-area='evac-1'] .aname", "School No. 4")
+        page.press("[data-area='evac-1'] .aname", "Enter")
+        page.fill("[data-area='evac-1'] .aradius", "600")
+        page.press("[data-area='evac-1'] .aradius", "Tab")
+        assert areas(page)[0]["name"] == "School No. 4" and areas(page)[0]["r"] == 600
+        assert card(page)["destination"] == "School No. 4"
+        # removed: the planned route is back
+        page.click("[data-remove='evac-1']")
+        assert areas(page) == []
+        assert card(page)["end"] == before["end"] and card(page)["where"] == "safe"
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_evacuation_point_on_ground_that_floods_is_not_used(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky")
+    try:
+        before = card(page)
+        add_area(page, "evac", WET, 400)
+        a = areas(page)[0]
+        assert a["nodes"] > 0 and a["usable"] == 0
+        assert card(page)["where"] == "safe" and card(page)["end"] == before["end"]
+        assert "no route ends here" in page.text_content("[data-area='evac-1']")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_blocked_area_is_not_entered_and_the_route_goes_around(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky")
+    try:
+        before = card(page)
+        assert page.evaluate("p => BreachClockConsole.routeEnters(p[0], p[1], 250)", list(BLOCK))
+        add_area(page, "blocked", BLOCK, 250)
+        after = card(page)
+        assert after["kind"] == "leave"
+        assert not page.evaluate("p => BreachClockConsole.routeEnters(p[0], p[1], 250)", list(BLOCK))
+        assert after["names"] != before["names"]
+        # the deadline is searched again and is never later than the planned one
+        assert after["planned"] == HOUSE_DEADLINE_S and after["deadline"] <= HOUSE_DEADLINE_S
+        assert "closed to entry" in page.text_content("[data-area='blocked-1']")
+        # somebody inside the blocked area can still leave it
+        page.evaluate("p => BreachClockConsole.select(p[0], p[1])", list(BLOCK))
+        inside = card(page)
+        assert inside["kind"] in ("leave", "safe", "dry")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_blocking_every_way_out_brings_the_deadline_forward(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky&t=0")
+    try:
+        assert card(page)["deadline"] == HOUSE_DEADLINE_S
+        # a ring of blocked ground around the house would be drawn by hand; one big area a little
+        # south of it closes the town's ways out to the safe ground in the south
+        add_area(page, "blocked", (46.6205, 32.7180), 700)
+        c = card(page)
+        assert c["planned"] == HOUSE_DEADLINE_S
+        assert c["deadline"] is not None and c["deadline"] <= HOUSE_DEADLINE_S
+        if c["deadline"] // 60 < HOUSE_DEADLINE_S // 60:
+            assert "Earlier than the planned 06 Jun 12:48" in page.text_content("#street-cut")
+        else:
+            assert page.query_selector("#street-cut") is None
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_operator_changes_the_safe_ground(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky")
+    try:
+        before = card(page)
+        end = (before["end"][1], before["end"][0])
+        # taking the safe ground at the end of the route away sends the route further
+        add_area(page, "unsafe", end, 300)
+        cut = card(page)
+        assert areas(page)[0]["usable"] > 0
+        assert cut["end"] != before["end"]
+        assert page.evaluate("p => BreachClockConsole.metres(p[0], p[1], p[2], p[3])",
+                             [cut["end"][1], cut["end"][0], end[0], end[1]]) > 300
+        page.evaluate("BreachClockConsole.clearAreas()")
+        assert card(page)["end"] == before["end"]
+        # adding safe ground works on dry ground only: the flood keeps its own
+        dry = page.evaluate("BreachClockConsole.dryNotSafe()")
+        add_area(page, "safe", (dry[0], dry[1]), 150)
+        assert areas(page)[0]["usable"] > 0
+        page.evaluate("p => BreachClockConsole.select(p[0], p[1])", dry)
+        assert card(page)["kind"] == "safe"
+        page.evaluate("BreachClockConsole.clearAreas()")
+        assert card(page)["kind"] != "safe"
+        add_area(page, "safe", WET, 400)
+        assert areas(page)[0]["usable"] == 0
+        assert "nothing is added" in page.text_content("[data-area]")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_areas_stay_in_the_browser_and_the_resident_app_routes_to_the_evacuation_point(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky")
+    try:
+        add_area(page, "evac", EVAC, 400, "School No. 4")
+        page.close()
+        # a new console page in the same browser has the area
+        _, again, errors2 = open_console(browser, web_server, "?case=oleshky", ctx)
+        assert [a["name"] for a in areas(again)] == ["School No. 4"]
+        assert card(again)["destination"] == "School No. 4"
+        # the resident app in the same browser ends its route there
+        phone = ctx.new_page()
+        phone.set_viewport_size({"width": 390, "height": 844})
+        phone.goto(f"{web_server}/citizen/?case=oleshky")
+        phone.wait_for_selector("body[data-ready='1']", timeout=60000)
+        assert phone.text_content("#card-dest").strip() == "School No. 4"
+        assert phone.text_content("#card-left").strip() == "23min"
+        # the operator removes it: the phone follows without a reload
+        again.click("#areas-clear")
+        phone.wait_for_function("document.querySelector('#card-dest').textContent.trim() !== 'School No. 4'", timeout=15000)
+        assert not errors and not errors2
+    finally:
+        ctx.close()
+    # another browser knows nothing of them
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky")
+    try:
+        assert areas(page) == []
+    finally:
+        ctx.close()
+
+
+def test_escape_cancels_the_tool_and_a_click_picks_a_street_again(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky")
+    try:
+        page.click("[data-tool='blocked']")
+        assert page.get_attribute("body", "data-arming") == "blocked"
+        page.keyboard.press("Escape")
+        assert page.get_attribute("body", "data-arming") == ""
+        assert page.query_selector("#armed") is None
+        click_map_at(page, EVAC)
+        assert areas(page) == []
+        assert card(page)["kind"] == "safe"
+        assert not errors
+    finally:
+        ctx.close()
+
+
+# ---------- Galileo: alert drafts (EWSS) and the field report (OSNMA) ----------
+
+REPORT = json.loads((DATA / "report.json").read_text("utf-8"))
+REPORT_T = int(REPORT["time_of_report_h"] * 3600)
+
+
+def test_alert_drafts_per_town_with_decoded_camf_and_approval(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?t=300")
+    try:
+        assert "not ready" in page.text_content("#alerts")
         set_time(page, 900)
-        page.click("#btn-confirm")
-        page.click("#alerts .town[data-town='Kherson']")
+        towns = [t.get_attribute("data-town") for t in page.query_selector_all("#alerts .town")]
+        assert towns == ["Kherson", "Oleshky", "Hola Prystan"]
+        for town in towns:
+            page.click(f"#alerts .town[data-town='{town}']")
+            a = page.query_selector(f"#alert[data-town='{town}']")
+            assert a.get_attribute("data-type") == "Alert"
+            assert a.query_selector(".cap-text").text_content().strip()
+            assert "Draft, not sent" in a.query_selector(".draft").text_content()
+            assert a.query_selector(".camf-len").text_content() == "122"
+            bits = re.sub(r"\s", "", a.query_selector(".camf").text_content())
+            assert len(bits) == 122 and set(bits) <= {"0", "1"}
+            assert "hazard" in a.query_selector("dl.kv").inner_html()
         page.click("#btn-approve")
+        assert "Approved at 06 Jun 03:05 by duty.officer" in page.text_content("#alert-approved")
+        # six hours in, the update built from the operator readings replaces the alert
+        set_time(page, 6 * 3600)
+        assert page.get_attribute("#alert", "data-type") == "Update"
+        # the alert areas are not drawn on the map
+        assert not [l for l in page.evaluate("BreachClockConsole.layers()") if "ellipse" in l]
+        assert not errors
+    finally:
+        ctx.close()
+    ctx, page, errors = open_console(browser, web_server, "?t=23400&town=Oleshky&panel=alerts")
+    try:
+        assert page.get_attribute("#alert", "data-town") == "Oleshky"
+        box = page.query_selector("#alerts-sec").bounding_box()
+        assert 0 <= box["y"] < 300
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_field_report_with_osnma_trust_closes_its_road_when_confirmed(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky&t=600")
+    try:
+        assert page.query_selector_all(".flag") == []
+        assert "No reports yet" in page.text_content("#reports-sec")
+        assert "forged signal" in page.text_content("#osnma")
         set_time(page, REPORT_T)
+        assert len(page.query_selector_all(".flag[data-report='R1']")) == 1
+        text = page.text_content(".report")
+        assert "High trust" in text and "OSNMA" in text
+        before = card(page)
+        assert areas(page) == []
+
         page.click("[data-confirm-report='R1']")
-        before = [d.text_content() for d in page.query_selector_all("#log div")]
-        page.click("#pf-walk")
-        page.wait_for_url(re.compile(r"profile=walk"), timeout=60000)
-        page.wait_for_selector("body[data-map-ready='1']", timeout=90000)
-        assert page.get_attribute("body", "data-mode") == "live"
-        assert [d.text_content() for d in page.query_selector_all("#log div")] == before
-        assert page.evaluate("BreachClockConsole.blocked()") > 0
-        assert "Confirmed at 06 Jun 03:05 by duty.officer" in page.text_content("#confirmed-box")
-        set_time(page, 900)
-        page.click("#alerts .town[data-town='Kherson']")
-        assert "Approved at 06 Jun 03:05" in page.text_content("#alert-approved")
-        assert not errors
-    finally:
-        ctx.close()
-
-
-def test_demo_approves_the_oleshky_alert(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server, "?demo=1&fast=1")
-    try:
-        page.wait_for_selector("body[data-demo='done']", timeout=90000)
-        log = page.text_content("#log")
-        assert "approved the alert for Oleshky" in log
-        assert log.index("confirmed the breach") < log.index("approved the alert for Oleshky")
-        assert not errors
-    finally:
-        ctx.close()
-
-
-def test_zones_show_on_the_overview_with_a_legend(browser, web_server):
-    ctx, page, errors = open_console(browser, web_server, "?mode=live&t=900")
-    try:
-        assert not page.is_visible(".legend .lg-zone")
-        page.click("#btn-confirm")
-        assert page.is_visible(".legend .lg-zone")
-        assert "Zone A: leave" in page.text_content(".legend")
-        assert "Zone C: stay informed" in page.text_content(".legend")
-        assert not errors
-    finally:
-        ctx.close()
-    # at street zoom the coarse zone cells are not drawn, so the legend leaves them out too
-    ctx, page, errors = open_console(browser, web_server, "?mode=live&t=900&case=oleshky")
-    try:
-        page.click("#btn-confirm")
-        assert not page.is_visible(".legend .lg-zone")
+        placed = areas(page)
+        assert [a["id"] for a in placed] == ["report-R1"] and placed[0]["kind"] == "blocked" and placed[0]["nodes"] > 0
+        assert placed[0]["name"] == f"Report R1: {REPORT['field_report']['road']}"
+        assert "Confirmed, routes recomputed" in page.text_content(".report")
+        assert "confirmed" in page.get_attribute(".flag[data-report='R1']", "class").split()
+        after = card(page)
+        assert after["street"] == before["street"]
+        # the route no longer uses the reported road, and the deadline is never later than planned
+        mid = [(REPORT["field_report"]["edge_lonlat"][0][1] + REPORT["field_report"]["edge_lonlat"][1][1]) / 2,
+               (REPORT["field_report"]["edge_lonlat"][0][0] + REPORT["field_report"]["edge_lonlat"][1][0]) / 2]
+        assert not page.evaluate("p => BreachClockConsole.routeEnters(p[0], p[1], 20)", mid) or after["coords"] != before["coords"]
+        assert after["deadline"] <= after["planned"] == HOUSE_DEADLINE_S
+        result = page.text_content("#report-result")
+        assert "06 Jun 12:48" in result
+        # the numbers in the result are the card's own
+        assert page.text_content("#street-deadline").strip() in result
+        # removing the area takes the confirmation back
+        page.click("[data-remove='report-R1']")
+        assert areas(page) == []
+        assert page.query_selector("[data-confirm-report='R1']") is not None
         assert not errors
     finally:
         ctx.close()
