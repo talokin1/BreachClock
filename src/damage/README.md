@@ -55,6 +55,17 @@ tiles, and keeps what it already has. `run` writes `results/v{version}/summary.j
 `results/v{version}/buildings.gpkg` (every building with its reference grade and each flag) under the
 root. `damage.figures` draws each town with every building coloured found, missed or false alarm.
 
+## Kakhovka 2023, HINDCAST
+
+`src/damage/kakhovka.py` applies the version 3 method to the Kakhovka breach against the REACH counts
+per settlement (right bank, aggregates only), protocol `configs/damage_protocol_kakhovka.yaml`. Result:
+no skill, see `docs/project/results/damage_kakhovka_2023.md` in the team repository.
+
+```bash
+PYTHONPATH=src .venv/bin/python -m damage.kakhovka fetch --root data/damage/kakhovka
+PYTHONPATH=src .venv/bin/python -m damage.kakhovka run --root data/damage/kakhovka
+```
+
 ## Limits
 
 - A Sentinel pixel is 10 m. A single house is at the limit of what it resolves, so block scores

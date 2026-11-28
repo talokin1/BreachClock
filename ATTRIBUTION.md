@@ -28,5 +28,8 @@ Everything external that we use is recorded here. Open resources are allowed, bu
 | Requests | library | https://requests.readthedocs.io | Apache-2.0 | calls to Sentinel Hub, Overpass and Copernicus EMS in `src/damage` | Molfarion |
 | PyYAML | library | https://pyyaml.org | MIT | reading `configs/damage_protocol.yaml` | Molfarion |
 | Matplotlib | library | https://matplotlib.org | PSF-based Matplotlib licence (BSD-compatible) | figures of the damage results | Molfarion |
+| ESA WorldCover 10 m 2021 v200 | dataset | https://esa-worldcover.org (open copy at https://esa-worldcover.s3.eu-central-1.amazonaws.com) | CC BY 4.0, "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium" | built-up area of settlements in the Kakhovka hindcast, `src/damage/kakhovka.py` | Molfarion |
+| Microsoft Global ML Building Footprints | dataset | https://github.com/microsoft/GlobalMLBuildingFootprints | ODbL | building footprints where present in the Kakhovka hindcast, `src/damage/kakhovka.py` | Molfarion |
+| REACH and UADamage, residential damage in seven settlements after the Kakhovka dam flooding (2023) | document | https://repository.impact-initiatives.org/document/reach/e8444745/UKR2310_Kakhovka_residential_damage_factsheet.pdf | public report, cited | reference counts per settlement for the Kakhovka hindcast in `configs/damage_protocol_kakhovka.yaml` | Molfarion |
 
 Attribution wording for slides: "Contains modified Copernicus Sentinel data [year]".
