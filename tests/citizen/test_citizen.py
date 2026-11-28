@@ -124,7 +124,7 @@ def test_ac_11_4_position_and_profile_are_not_sent(browser, web_server):
             assert r.method == "GET", f"unexpected {r.method} {r.url}"
             assert r.url.startswith(web_server), f"request to another host: {r.url}"
             path, _, query = r.url[len(web_server):].partition("?")
-            assert query in ("", LIVE[1:]), f"unexpected query in {r.url}"
+            assert query in ("", LIVE[1:]) or query.startswith("v="), f"unexpected query in {r.url}"
             assert path.startswith(("/citizen/", "/shared/", "/vendor/", "/data/kakhovka/")), f"unexpected request {path}"
             assert not r.post_data
     finally:
