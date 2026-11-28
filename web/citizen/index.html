@@ -3,8 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121212" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff">
   <title>BreachClock</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -17,7 +16,6 @@
     <div>
       <div class="dam" id="dam-name">Loading plan…</div>
       <div class="sub">
-        <span id="badge-synthetic" hidden>synthetic demo data</span>
         <span id="badge-hindcast" hidden>hindcast 2023</span>
       </div>
     </div>
@@ -51,7 +49,7 @@
       <span id="pos-status">Waiting for position…</span>
       <button type="button" class="link" id="btn-home-live" hidden>Change home</button>
     </div>
-    <div class="row"><a class="link" id="demo-home" href="../" target="_top">About this demo</a></div>
+    <div class="row"><a class="link" id="demo-home" href="../" target="_top">About BreachClock</a></div>
   </footer>
 
   <script src="../vendor/maplibre-gl/maplibre-gl.js"></script>

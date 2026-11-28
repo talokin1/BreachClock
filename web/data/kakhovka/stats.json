@@ -1,0 +1,1124 @@
+{
+ "config": {
+  "scenarios": "15 = base9 (B 300/500/800 m x n 0.7/1.0/1.4, h0 16.5 m) + strong6 (B 1000/1500 m x n 0.7/1.0/1.4, h0 17 m)",
+  "road_closed_depth_m": 0.3,
+  "safe_zone": "dry land >= 500 m outside the flood envelope (hmax > 0.15 m) of ALL 15 scenarios, on the mainland (dry component connected to the model-domain edge, i.e. not an island); fixed before the event",
+  "safe_buffer_m": 500.0,
+  "deadline_rule": "edge closure = earliest among scenarios of the active ensemble; leave-by = latest departure L(v)",
+  "ensembles": {
+   "no_operator": "all 15 scenarios (available minutes after the breach)",
+   "operator_hindcast": "2 scenarios consistent with PUBLISHED operator readings (Ukrhydroenergo via media; docs/simulation.md) - a hindcast of the operator feed, not open data"
+  },
+  "speeds_kmh": {
+   "motorway": 60,
+   "trunk": 50,
+   "primary": 40,
+   "secondary": 35,
+   "tertiary": 30,
+   "unclassified": 20,
+   "residential": 15,
+   "living_street": 10
+  },
+  "breach_local": "2023-06-06 02:50 Kyiv (UTC+3) = 2023-06-05 23:50 UTC",
+  "grid": "UTM 36N, 100 m"
+ },
+ "ensembles": {
+  "no_operator": [
+   "B300_n0.7",
+   "B300_n1.0",
+   "B300_n1.4",
+   "B500_n0.7",
+   "B500_n1.0",
+   "B500_n1.4",
+   "B800_n0.7",
+   "B800_n1.0",
+   "B800_n1.4",
+   "B1000_h17_n0.7",
+   "B1000_h17_n1.0",
+   "B1000_h17_n1.4",
+   "B1500_h17_n0.7",
+   "B1500_h17_n1.0",
+   "B1500_h17_n1.4"
+  ],
+  "operator_hindcast": [
+   "B1000_h17_n0.7",
+   "B1500_h17_n0.7"
+  ]
+ },
+ "towns": {
+  "Kherson": {
+   "no_operator": {
+    "flooded_street_points": 196,
+    "per_scenario_leave_by_p10_h": [
+     10.3,
+     27.0
+    ],
+    "per_scenario_leave_by_p2_h": [
+     8.6,
+     27.0
+    ],
+    "per_scenario_leave_by_p10_h_each": {
+     "B300_n0.7": 25.3,
+     "B300_n1.0": 25.7,
+     "B300_n1.4": 27.0,
+     "B500_n0.7": 16.0,
+     "B500_n1.0": 17.5,
+     "B500_n1.4": 20.2,
+     "B800_n0.7": 11.7,
+     "B800_n1.0": 14.1,
+     "B800_n1.4": 22.1,
+     "B1000_h17_n0.7": 10.3,
+     "B1000_h17_n1.0": 16.0,
+     "B1000_h17_n1.4": 20.0,
+     "B1500_h17_n0.7": 11.3,
+     "B1500_h17_n1.0": 14.4,
+     "B1500_h17_n1.4": 18.7
+    },
+    "per_scenario_first_water_on_roads_h": [
+     8.3,
+     23.2
+    ],
+    "per_scenario_cut_before_water_gt1h_pct": [
+     3.8,
+     20.9
+    ],
+    "plan_earliest_leave_by_p10_h": 11.3,
+    "plan_earliest_leave_by_p2_h": 8.6,
+    "plan_earliest_leave_by_median_h": 18.3,
+    "plan_earliest_first_water_on_roads_h": 8.3,
+    "plan_cut_before_water_gt1h_pct": 8.2,
+    "plan_median_hours_lost_if_cut_gt1h": 3.3,
+    "plan_bottleneck_route_dist_median_m_cut_gt1h": 90.0,
+    "plan_bottleneck_within_500m_pct_cut_gt1h": 100.0,
+    "plan_route_km_median": 0.7,
+    "plan_route_km_p90": 1.1,
+    "most_used_named_road": [
+     [
+      "Romana Nabiehova St",
+      77
+     ],
+     [
+      "Kachelna St",
+      58
+     ],
+     [
+      "Ratushna St",
+      38
+     ]
+    ]
+   },
+   "operator_hindcast": {
+    "flooded_street_points": 196,
+    "per_scenario_leave_by_p10_h": [
+     10.3,
+     11.3
+    ],
+    "per_scenario_leave_by_p2_h": [
+     8.6,
+     10.1
+    ],
+    "per_scenario_leave_by_p10_h_each": {
+     "B1000_h17_n0.7": 10.3,
+     "B1500_h17_n0.7": 11.3
+    },
+    "per_scenario_first_water_on_roads_h": [
+     8.3,
+     9.4
+    ],
+    "per_scenario_cut_before_water_gt1h_pct": [
+     8.2,
+     17.2
+    ],
+    "plan_earliest_leave_by_p10_h": 11.3,
+    "plan_earliest_leave_by_p2_h": 8.6,
+    "plan_earliest_leave_by_median_h": 18.3,
+    "plan_earliest_first_water_on_roads_h": 8.3,
+    "plan_cut_before_water_gt1h_pct": 8.2,
+    "plan_median_hours_lost_if_cut_gt1h": 3.3,
+    "plan_bottleneck_route_dist_median_m_cut_gt1h": 90.0,
+    "plan_bottleneck_within_500m_pct_cut_gt1h": 100.0,
+    "plan_route_km_median": 0.7,
+    "plan_route_km_p90": 1.1,
+    "most_used_named_road": [
+     [
+      "Romana Nabiehova St",
+      77
+     ],
+     [
+      "Kachelna St",
+      58
+     ],
+     [
+      "Ratushna St",
+      38
+     ]
+    ]
+   }
+  },
+  "Oleshky": {
+   "no_operator": {
+    "flooded_street_points": 574,
+    "per_scenario_leave_by_p10_h": [
+     7.1,
+     19.6
+    ],
+    "per_scenario_leave_by_p2_h": [
+     6.6,
+     16.2
+    ],
+    "per_scenario_leave_by_p10_h_each": {
+     "B300_n0.7": 15.1,
+     "B300_n1.0": 17.0,
+     "B300_n1.4": 19.6,
+     "B500_n0.7": 11.2,
+     "B500_n1.0": 13.2,
+     "B500_n1.4": 16.0,
+     "B800_n0.7": 9.2,
+     "B800_n1.0": 11.2,
+     "B800_n1.4": 13.8,
+     "B1000_h17_n0.7": 8.2,
+     "B1000_h17_n1.0": 10.2,
+     "B1000_h17_n1.4": 12.7,
+     "B1500_h17_n0.7": 7.1,
+     "B1500_h17_n1.0": 9.1,
+     "B1500_h17_n1.4": 12.1
+    },
+    "per_scenario_first_water_on_roads_h": [
+     6.8,
+     15.8
+    ],
+    "per_scenario_cut_before_water_gt1h_pct": [
+     12.6,
+     23.8
+    ],
+    "plan_earliest_leave_by_p10_h": 7.1,
+    "plan_earliest_leave_by_p2_h": 6.6,
+    "plan_earliest_leave_by_median_h": 9.1,
+    "plan_earliest_first_water_on_roads_h": 6.8,
+    "plan_cut_before_water_gt1h_pct": 15.7,
+    "plan_median_hours_lost_if_cut_gt1h": 2.5,
+    "plan_bottleneck_route_dist_median_m_cut_gt1h": 166.0,
+    "plan_bottleneck_within_500m_pct_cut_gt1h": 98.9,
+    "plan_route_km_median": 1.4,
+    "plan_route_km_p90": 2.9,
+    "most_used_named_road": [
+     [
+      "Levanevskoho St",
+      134
+     ],
+     [
+      "Krylova St",
+      90
+     ],
+     [
+      "Tsentralna St",
+      58
+     ]
+    ]
+   },
+   "operator_hindcast": {
+    "flooded_street_points": 501,
+    "per_scenario_leave_by_p10_h": [
+     7.1,
+     8.2
+    ],
+    "per_scenario_leave_by_p2_h": [
+     6.6,
+     7.3
+    ],
+    "per_scenario_leave_by_p10_h_each": {
+     "B1000_h17_n0.7": 8.2,
+     "B1500_h17_n0.7": 7.1
+    },
+    "per_scenario_first_water_on_roads_h": [
+     6.8,
+     7.4
+    ],
+    "per_scenario_cut_before_water_gt1h_pct": [
+     12.6,
+     14.2
+    ],
+    "plan_earliest_leave_by_p10_h": 7.1,
+    "plan_earliest_leave_by_p2_h": 6.6,
+    "plan_earliest_leave_by_median_h": 8.7,
+    "plan_earliest_first_water_on_roads_h": 6.8,
+    "plan_cut_before_water_gt1h_pct": 14.2,
+    "plan_median_hours_lost_if_cut_gt1h": 1.4,
+    "plan_bottleneck_route_dist_median_m_cut_gt1h": 189.0,
+    "plan_bottleneck_within_500m_pct_cut_gt1h": 98.6,
+    "plan_route_km_median": 1.5,
+    "plan_route_km_p90": 3.3,
+    "most_used_named_road": [
+     [
+      "Levanevskoho St",
+      130
+     ],
+     [
+      "Tsentralna St",
+      97
+     ],
+     [
+      "Ihoria Sikorskoho St",
+      45
+     ]
+    ]
+   }
+  },
+  "Hola Prystan": {
+   "no_operator": {
+    "flooded_street_points": 696,
+    "per_scenario_leave_by_p10_h": [
+     12.3,
+     31.6
+    ],
+    "per_scenario_leave_by_p2_h": [
+     8.3,
+     20.4
+    ],
+    "per_scenario_leave_by_p10_h_each": {
+     "B300_n0.7": 14.6,
+     "B300_n1.0": 23.5,
+     "B300_n1.4": 31.6,
+     "B500_n0.7": 18.0,
+     "B500_n1.0": 21.0,
+     "B500_n1.4": 25.3,
+     "B800_n0.7": 14.3,
+     "B800_n1.0": 18.1,
+     "B800_n1.4": 23.1,
+     "B1000_h17_n0.7": 13.2,
+     "B1000_h17_n1.0": 17.4,
+     "B1000_h17_n1.4": 22.2,
+     "B1500_h17_n0.7": 12.3,
+     "B1500_h17_n1.0": 15.9,
+     "B1500_h17_n1.4": 20.9
+    },
+    "per_scenario_first_water_on_roads_h": [
+     7.7,
+     17.9
+    ],
+    "per_scenario_cut_before_water_gt1h_pct": [
+     7.4,
+     18.1
+    ],
+    "plan_earliest_leave_by_p10_h": 12.3,
+    "plan_earliest_leave_by_p2_h": 8.3,
+    "plan_earliest_leave_by_median_h": 18.7,
+    "plan_earliest_first_water_on_roads_h": 7.7,
+    "plan_cut_before_water_gt1h_pct": 17.2,
+    "plan_median_hours_lost_if_cut_gt1h": 2.8,
+    "plan_bottleneck_route_dist_median_m_cut_gt1h": 443.0,
+    "plan_bottleneck_within_500m_pct_cut_gt1h": 52.5,
+    "plan_route_km_median": 2.7,
+    "plan_route_km_p90": 5.1,
+    "most_used_named_road": [
+     [
+      "Komarova St",
+      210
+     ],
+     [
+      "Zoriana St",
+      145
+     ],
+     [
+      "Pokrysheva St",
+      131
+     ]
+    ]
+   },
+   "operator_hindcast": {
+    "flooded_street_points": 655,
+    "per_scenario_leave_by_p10_h": [
+     12.3,
+     13.2
+    ],
+    "per_scenario_leave_by_p2_h": [
+     8.3,
+     9.0
+    ],
+    "per_scenario_leave_by_p10_h_each": {
+     "B1000_h17_n0.7": 13.2,
+     "B1500_h17_n0.7": 12.3
+    },
+    "per_scenario_first_water_on_roads_h": [
+     7.7,
+     8.3
+    ],
+    "per_scenario_cut_before_water_gt1h_pct": [
+     7.4,
+     14.0
+    ],
+    "plan_earliest_leave_by_p10_h": 12.3,
+    "plan_earliest_leave_by_p2_h": 8.3,
+    "plan_earliest_leave_by_median_h": 18.5,
+    "plan_earliest_first_water_on_roads_h": 7.7,
+    "plan_cut_before_water_gt1h_pct": 14.0,
+    "plan_median_hours_lost_if_cut_gt1h": 2.4,
+    "plan_bottleneck_route_dist_median_m_cut_gt1h": 419.0,
+    "plan_bottleneck_within_500m_pct_cut_gt1h": 55.4,
+    "plan_route_km_median": 2.8,
+    "plan_route_km_p90": 5.1,
+    "most_used_named_road": [
+     [
+      "Komarova St",
+      194
+     ],
+     [
+      "Zoriana St",
+      145
+     ],
+     [
+      "Pokrysheva St",
+      124
+     ]
+    ]
+   }
+  }
+ },
+ "safe_zone": {
+  "envelope_km2": 470.7,
+  "safe_cells_km2_in_grid": 2564.3,
+  "island_cells_excluded_km2": 3.89
+ },
+ "robust_house_search": {
+  "candidates_residential_flooded_in_both_operator_scenarios": 4836,
+  "robust_far_bottleneck_cases": 69,
+  "criteria": "gap > 1 h in both operator-consistent scenarios and in the 15-scenario plan; bottleneck >= 300 m from home; first 100 m dry until door water (-0.5 h); route <= 4 km"
+ },
+ "landsat_road_check": {
+  "km_valid": 1235.0,
+  "km_flooded_landsat": 179.1,
+  "by_scenario": {
+   "B300_n0.7": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.886,
+     "far": 0.257,
+     "csi": 0.678
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.904,
+     "far": 0.291,
+     "csi": 0.659
+    }
+   },
+   "B300_n1.0": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.947,
+     "far": 0.341,
+     "csi": 0.636
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.958,
+     "far": 0.361,
+     "csi": 0.621
+    }
+   },
+   "B300_n1.4": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.97,
+     "far": 0.397,
+     "csi": 0.592
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.97,
+     "far": 0.409,
+     "csi": 0.581
+    }
+   },
+   "B500_n0.7": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.942,
+     "far": 0.323,
+     "csi": 0.649
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.963,
+     "far": 0.384,
+     "csi": 0.602
+    }
+   },
+   "B500_n1.0": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.969,
+     "far": 0.388,
+     "csi": 0.601
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.971,
+     "far": 0.43,
+     "csi": 0.56
+    }
+   },
+   "B500_n1.4": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.971,
+     "far": 0.447,
+     "csi": 0.544
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.971,
+     "far": 0.47,
+     "csi": 0.522
+    }
+   },
+   "B800_n0.7": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.954,
+     "far": 0.354,
+     "csi": 0.627
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.971,
+     "far": 0.451,
+     "csi": 0.54
+    }
+   },
+   "B800_n1.0": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.97,
+     "far": 0.415,
+     "csi": 0.575
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.971,
+     "far": 0.479,
+     "csi": 0.513
+    }
+   },
+   "B800_n1.4": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.98,
+     "far": 0.463,
+     "csi": 0.532
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.985,
+     "far": 0.495,
+     "csi": 0.502
+    }
+   },
+   "B1000_h17_n0.7": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.961,
+     "far": 0.366,
+     "csi": 0.618
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.971,
+     "far": 0.482,
+     "csi": 0.511
+    }
+   },
+   "B1000_h17_n1.0": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.983,
+     "far": 0.436,
+     "csi": 0.559
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.988,
+     "far": 0.506,
+     "csi": 0.491
+    }
+   },
+   "B1000_h17_n1.4": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.986,
+     "far": 0.493,
+     "csi": 0.503
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.99,
+     "far": 0.524,
+     "csi": 0.474
+    }
+   },
+   "B1500_h17_n0.7": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.97,
+     "far": 0.379,
+     "csi": 0.609
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.988,
+     "far": 0.51,
+     "csi": 0.487
+    }
+   },
+   "B1500_h17_n1.0": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.986,
+     "far": 0.448,
+     "csi": 0.547
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.99,
+     "far": 0.526,
+     "csi": 0.471
+    }
+   },
+   "B1500_h17_n1.4": {
+    "model_wet_at_T80.8h": {
+     "pod": 0.986,
+     "far": 0.495,
+     "csi": 0.502
+    },
+    "baseline_flood_envelope_no_timing": {
+     "pod": 0.99,
+     "far": 0.533,
+     "csi": 0.465
+    }
+   }
+  },
+  "no_operator": {
+   "model_wet_at_T80.8h": {
+    "pod": [
+     0.886,
+     0.986
+    ],
+    "far": [
+     0.257,
+     0.495
+    ],
+    "csi": [
+     0.502,
+     0.678
+    ]
+   },
+   "baseline_flood_envelope_no_timing": {
+    "pod": [
+     0.904,
+     0.99
+    ],
+    "far": [
+     0.291,
+     0.533
+    ],
+    "csi": [
+     0.465,
+     0.659
+    ]
+   }
+  },
+  "operator_hindcast": {
+   "model_wet_at_T80.8h": {
+    "pod": [
+     0.961,
+     0.97
+    ],
+    "far": [
+     0.366,
+     0.379
+    ],
+    "csi": [
+     0.609,
+     0.618
+    ]
+   },
+   "baseline_flood_envelope_no_timing": {
+    "pod": [
+     0.971,
+     0.988
+    ],
+    "far": [
+     0.482,
+     0.51
+    ],
+    "csi": [
+     0.487,
+     0.511
+    ]
+   }
+  },
+  "note": "Checks WHERE the model puts water on roads at the Landsat 9 time (T+80.8 h), not WHEN roads close: the flood envelope without any timing scores almost the same. Landsat 30 m also misses water between buildings and trees, so part of the 'false alarms' in towns is the sensor limit."
+ },
+ "houses": [
+  {
+   "label": "Kherson A (slide 5)",
+   "node": 31753,
+   "lonlat": [
+    32.573739,
+    46.620826
+   ],
+   "street": "Dorofieieva St",
+   "per_scenario_leave_by_h": {
+    "B300_n0.7": 26.88,
+    "B300_n1.0": 28.16,
+    "B300_n1.4": 31.49,
+    "B500_n0.7": 18.01,
+    "B500_n1.0": 20.61,
+    "B500_n1.4": 24.54,
+    "B800_n0.7": 14.06,
+    "B800_n1.0": 17.01,
+    "B800_n1.4": 21.12,
+    "B1000_h17_n0.7": 12.25,
+    "B1000_h17_n1.0": 15.18,
+    "B1000_h17_n1.4": 19.18,
+    "B1500_h17_n0.7": 10.4,
+    "B1500_h17_n1.0": 13.52,
+    "B1500_h17_n1.4": 17.98
+   },
+   "per_scenario_door_h": {
+    "B300_n0.7": null,
+    "B300_n1.0": null,
+    "B300_n1.4": null,
+    "B500_n0.7": null,
+    "B500_n1.0": null,
+    "B500_n1.4": null,
+    "B800_n0.7": null,
+    "B800_n1.0": null,
+    "B800_n1.4": 41.34,
+    "B1000_h17_n0.7": 26.93,
+    "B1000_h17_n1.0": 28.12,
+    "B1000_h17_n1.4": 34.29,
+    "B1500_h17_n0.7": 19.4,
+    "B1500_h17_n1.0": 24.28,
+    "B1500_h17_n1.4": 31.66
+   },
+   "no_operator": {
+    "leave_by_h": 10.403,
+    "door_water_h": 19.4,
+    "via": "Ostrivske highway",
+    "bottleneck_edge": 56,
+    "bottleneck_dist_m": 2606,
+    "bottleneck_name": "Ostrivske highway",
+    "route_km": 3.85
+   },
+   "operator_hindcast": {
+    "leave_by_h": 10.403,
+    "door_water_h": 19.4,
+    "via": "Ostrivske highway",
+    "bottleneck_edge": 56,
+    "bottleneck_dist_m": 2606,
+    "bottleneck_name": "Ostrivske highway",
+    "route_km": 3.85
+   }
+  },
+  {
+   "label": "Oleshky B (field-report demo)",
+   "node": 36804,
+   "lonlat": [
+    32.715108,
+    46.629564
+   ],
+   "street": "Richna St",
+   "per_scenario_leave_by_h": {
+    "B300_n0.7": 21.52,
+    "B300_n1.0": 21.49,
+    "B300_n1.4": 23.67,
+    "B500_n0.7": 13.51,
+    "B500_n1.0": 15.36,
+    "B500_n1.4": 18.27,
+    "B800_n0.7": 10.27,
+    "B800_n1.0": 12.42,
+    "B800_n1.4": 15.38,
+    "B1000_h17_n0.7": 9.2,
+    "B1000_h17_n1.0": 11.22,
+    "B1000_h17_n1.4": 14.21,
+    "B1500_h17_n0.7": 8.16,
+    "B1500_h17_n1.0": 10.18,
+    "B1500_h17_n1.4": 13.2
+   },
+   "per_scenario_door_h": {
+    "B300_n0.7": null,
+    "B300_n1.0": 28.04,
+    "B300_n1.4": 27.61,
+    "B500_n0.7": 16.72,
+    "B500_n1.0": 17.61,
+    "B500_n1.4": 20.08,
+    "B800_n0.7": 11.73,
+    "B800_n1.0": 13.78,
+    "B800_n1.4": 16.79,
+    "B1000_h17_n0.7": 10.03,
+    "B1000_h17_n1.0": 12.17,
+    "B1000_h17_n1.4": 15.17,
+    "B1500_h17_n0.7": 8.65,
+    "B1500_h17_n1.0": 10.92,
+    "B1500_h17_n1.4": 14.09
+   },
+   "no_operator": {
+    "leave_by_h": 8.156,
+    "door_water_h": 8.649,
+    "via": "Pershotravneva St",
+    "bottleneck_edge": 3,
+    "bottleneck_dist_m": 147,
+    "bottleneck_name": "Pershotravneva St",
+    "route_km": 0.92
+   },
+   "operator_hindcast": {
+    "leave_by_h": 8.156,
+    "door_water_h": 8.649,
+    "via": "Pershotravneva St",
+    "bottleneck_edge": 3,
+    "bottleneck_dist_m": 147,
+    "bottleneck_name": "Pershotravneva St",
+    "route_km": 0.92
+   }
+  },
+  {
+   "label": "Oleshky C (cut off early)",
+   "node": 19774,
+   "lonlat": [
+    32.70668,
+    46.627736
+   ],
+   "street": "Prystanskyi Ln",
+   "per_scenario_leave_by_h": {
+    "B300_n0.7": 10.72,
+    "B300_n1.0": 13.2,
+    "B300_n1.4": 15.94,
+    "B500_n0.7": 9.17,
+    "B500_n1.0": 11.17,
+    "B500_n1.4": 13.39,
+    "B800_n0.7": 8.01,
+    "B800_n1.0": 9.69,
+    "B800_n1.4": 12.18,
+    "B1000_h17_n0.7": 7.15,
+    "B1000_h17_n1.0": 9.14,
+    "B1000_h17_n1.4": 11.21,
+    "B1500_h17_n0.7": 6.19,
+    "B1500_h17_n1.0": 8.16,
+    "B1500_h17_n1.4": 11.12
+   },
+   "per_scenario_door_h": {
+    "B300_n0.7": 22.93,
+    "B300_n1.0": 22.25,
+    "B300_n1.4": 24.16,
+    "B500_n0.7": 14.09,
+    "B500_n1.0": 15.93,
+    "B500_n1.4": 18.73,
+    "B800_n0.7": 10.83,
+    "B800_n1.0": 12.99,
+    "B800_n1.4": 15.97,
+    "B1000_h17_n0.7": 9.5,
+    "B1000_h17_n1.0": 11.63,
+    "B1000_h17_n1.4": 14.55,
+    "B1500_h17_n0.7": 8.31,
+    "B1500_h17_n1.0": 10.51,
+    "B1500_h17_n1.4": 13.57
+   },
+   "no_operator": {
+    "leave_by_h": 6.191,
+    "door_water_h": 8.31,
+    "via": "Krylova St",
+    "bottleneck_edge": 0,
+    "bottleneck_dist_m": 0,
+    "bottleneck_name": "Prystanskyi Ln",
+    "route_km": 1.27
+   },
+   "operator_hindcast": {
+    "leave_by_h": 6.191,
+    "door_water_h": 8.31,
+    "via": "Krylova St",
+    "bottleneck_edge": 0,
+    "bottleneck_dist_m": 0,
+    "bottleneck_name": "Prystanskyi Ln",
+    "route_km": 1.27
+   }
+  },
+  {
+   "label": "Oleshky D (water at door first)",
+   "node": 19194,
+   "lonlat": [
+    32.706954,
+    46.626906
+   ],
+   "street": "Lytvynova St",
+   "per_scenario_leave_by_h": {
+    "B300_n0.7": 25.87,
+    "B300_n1.0": 23.29,
+    "B300_n1.4": 24.87,
+    "B500_n0.7": 14.64,
+    "B500_n1.0": 16.3,
+    "B500_n1.4": 19.0,
+    "B800_n0.7": 11.0,
+    "B800_n1.0": 13.21,
+    "B800_n1.4": 16.19,
+    "B1000_h17_n0.7": 9.45,
+    "B1000_h17_n1.0": 11.55,
+    "B1000_h17_n1.4": 14.54,
+    "B1500_h17_n0.7": 8.29,
+    "B1500_h17_n1.0": 10.4,
+    "B1500_h17_n1.4": 13.5
+   },
+   "per_scenario_door_h": {
+    "B300_n0.7": 22.93,
+    "B300_n1.0": 22.25,
+    "B300_n1.4": 24.16,
+    "B500_n0.7": 14.09,
+    "B500_n1.0": 15.93,
+    "B500_n1.4": 18.73,
+    "B800_n0.7": 10.83,
+    "B800_n1.0": 12.99,
+    "B800_n1.4": 15.97,
+    "B1000_h17_n0.7": 9.5,
+    "B1000_h17_n1.0": 11.63,
+    "B1000_h17_n1.4": 14.55,
+    "B1500_h17_n0.7": 8.31,
+    "B1500_h17_n1.0": 10.51,
+    "B1500_h17_n1.4": 13.57
+   },
+   "no_operator": {
+    "leave_by_h": 8.289,
+    "door_water_h": 8.31,
+    "via": "Lytvynova St",
+    "bottleneck_edge": 0,
+    "bottleneck_dist_m": 0,
+    "bottleneck_name": "Lytvynova St",
+    "route_km": 1.64
+   },
+   "operator_hindcast": {
+    "leave_by_h": 8.289,
+    "door_water_h": 8.31,
+    "via": "Lytvynova St",
+    "bottleneck_edge": 0,
+    "bottleneck_dist_m": 0,
+    "bottleneck_name": "Lytvynova St",
+    "route_km": 1.64
+   }
+  },
+  {
+   "label": "Hola Prystan A (cut off early)",
+   "node": 6747,
+   "lonlat": [
+    32.510343,
+    46.52876
+   ],
+   "street": "Berehova St",
+   "per_scenario_leave_by_h": {
+    "B300_n0.7": 20.25,
+    "B300_n1.0": 23.51,
+    "B300_n1.4": 27.84,
+    "B500_n0.7": 15.69,
+    "B500_n1.0": 18.9,
+    "B500_n1.4": 23.21,
+    "B800_n0.7": 13.09,
+    "B800_n1.0": 16.31,
+    "B800_n1.4": 20.58,
+    "B1000_h17_n0.7": 11.76,
+    "B1000_h17_n1.0": 14.93,
+    "B1000_h17_n1.4": 19.18,
+    "B1500_h17_n0.7": 10.56,
+    "B1500_h17_n1.0": 13.76,
+    "B1500_h17_n1.4": 18.19
+   },
+   "per_scenario_door_h": {
+    "B300_n0.7": null,
+    "B300_n1.0": 49.74,
+    "B300_n1.4": 46.01,
+    "B500_n0.7": 27.79,
+    "B500_n1.0": 29.43,
+    "B500_n1.4": 34.29,
+    "B800_n0.7": 19.56,
+    "B800_n1.0": 23.49,
+    "B800_n1.4": 29.25,
+    "B1000_h17_n0.7": 16.8,
+    "B1000_h17_n1.0": 20.85,
+    "B1000_h17_n1.4": 26.56,
+    "B1500_h17_n0.7": 14.66,
+    "B1500_h17_n1.0": 18.99,
+    "B1500_h17_n1.4": 25.04
+   },
+   "no_operator": {
+    "leave_by_h": 10.561,
+    "door_water_h": 14.665,
+    "via": "Komarova St",
+    "bottleneck_edge": 3,
+    "bottleneck_dist_m": 149,
+    "bottleneck_name": "Berehova St",
+    "route_km": 3.54
+   },
+   "operator_hindcast": {
+    "leave_by_h": 10.561,
+    "door_water_h": 14.665,
+    "via": "Komarova St",
+    "bottleneck_edge": 3,
+    "bottleneck_dist_m": 149,
+    "bottleneck_name": "Berehova St",
+    "route_km": 3.54
+   }
+  },
+  {
+   "label": "Hola Prystan B (water at door first)",
+   "node": 10364,
+   "lonlat": [
+    32.518137,
+    46.519867
+   ],
+   "street": "Sportyvna St",
+   "per_scenario_leave_by_h": {
+    "B300_n0.7": null,
+    "B300_n1.0": null,
+    "B300_n1.4": 68.59,
+    "B500_n0.7": 44.62,
+    "B500_n1.0": 42.26,
+    "B500_n1.4": 47.22,
+    "B800_n0.7": 27.24,
+    "B800_n1.0": 31.37,
+    "B800_n1.4": 39.19,
+    "B1000_h17_n0.7": 22.21,
+    "B1000_h17_n1.0": 27.2,
+    "B1000_h17_n1.4": 34.49,
+    "B1500_h17_n0.7": 19.14,
+    "B1500_h17_n1.0": 24.29,
+    "B1500_h17_n1.4": 32.36
+   },
+   "per_scenario_door_h": {
+    "B300_n0.7": null,
+    "B300_n1.0": null,
+    "B300_n1.4": 68.63,
+    "B500_n0.7": 44.67,
+    "B500_n1.0": 42.09,
+    "B500_n1.4": 47.07,
+    "B800_n0.7": 27.35,
+    "B800_n1.0": 31.8,
+    "B800_n1.4": 39.09,
+    "B1000_h17_n0.7": 22.5,
+    "B1000_h17_n1.0": 27.48,
+    "B1000_h17_n1.4": 34.87,
+    "B1500_h17_n0.7": 19.17,
+    "B1500_h17_n1.0": 24.81,
+    "B1500_h17_n1.4": 32.83
+   },
+   "no_operator": {
+    "leave_by_h": 19.143,
+    "door_water_h": 19.168,
+    "via": "Zoriana St",
+    "bottleneck_edge": 0,
+    "bottleneck_dist_m": 0,
+    "bottleneck_name": "Sportyvna St",
+    "route_km": 1.87
+   },
+   "operator_hindcast": {
+    "leave_by_h": 19.143,
+    "door_water_h": 19.168,
+    "via": "Zoriana St",
+    "bottleneck_edge": 0,
+    "bottleneck_dist_m": 0,
+    "bottleneck_name": "Sportyvna St",
+    "route_km": 1.87
+   }
+  },
+  {
+   "label": "Kherson C (cut off early)",
+   "node": 37078,
+   "lonlat": [
+    32.606049,
+    46.626687
+   ],
+   "street": "Lisna St",
+   "per_scenario_leave_by_h": {
+    "B300_n0.7": null,
+    "B300_n1.0": null,
+    "B300_n1.4": 57.38,
+    "B500_n0.7": null,
+    "B500_n1.0": 32.52,
+    "B500_n1.4": 34.01,
+    "B800_n0.7": 20.51,
+    "B800_n1.0": 22.48,
+    "B800_n1.4": 26.57,
+    "B1000_h17_n0.7": 16.1,
+    "B1000_h17_n1.0": 18.6,
+    "B1000_h17_n1.4": 23.12,
+    "B1500_h17_n0.7": 13.1,
+    "B1500_h17_n1.0": 16.29,
+    "B1500_h17_n1.4": 21.29
+   },
+   "per_scenario_door_h": {
+    "B300_n0.7": null,
+    "B300_n1.0": null,
+    "B300_n1.4": null,
+    "B500_n0.7": null,
+    "B500_n1.0": null,
+    "B500_n1.4": null,
+    "B800_n0.7": null,
+    "B800_n1.0": 34.09,
+    "B800_n1.4": 36.56,
+    "B1000_h17_n0.7": 23.31,
+    "B1000_h17_n1.0": 24.97,
+    "B1000_h17_n1.4": 29.71,
+    "B1500_h17_n0.7": 17.22,
+    "B1500_h17_n1.0": 20.99,
+    "B1500_h17_n1.4": 26.98
+   },
+   "no_operator": {
+    "leave_by_h": 13.104,
+    "door_water_h": 17.224,
+    "via": "Ratushna St",
+    "bottleneck_edge": 8,
+    "bottleneck_dist_m": 150,
+    "bottleneck_name": "Mykhailivska St",
+    "route_km": 1.12
+   },
+   "operator_hindcast": {
+    "leave_by_h": 13.104,
+    "door_water_h": 17.224,
+    "via": "Ratushna St",
+    "bottleneck_edge": 8,
+    "bottleneck_dist_m": 150,
+    "bottleneck_name": "Mykhailivska St",
+    "route_km": 1.12
+   }
+  },
+  {
+   "label": "Kherson D (water at door first)",
+   "node": 1014,
+   "lonlat": [
+    32.614706,
+    46.626165
+   ],
+   "street": "Portovyi Ln",
+   "per_scenario_leave_by_h": {
+    "B300_n0.7": null,
+    "B300_n1.0": null,
+    "B300_n1.4": 58.77,
+    "B500_n0.7": null,
+    "B500_n1.0": 32.94,
+    "B500_n1.4": 33.99,
+    "B800_n0.7": 20.71,
+    "B800_n1.0": 22.54,
+    "B800_n1.4": 26.45,
+    "B1000_h17_n0.7": 16.12,
+    "B1000_h17_n1.0": 18.5,
+    "B1000_h17_n1.4": 22.73,
+    "B1500_h17_n0.7": 12.86,
+    "B1500_h17_n1.0": 16.32,
+    "B1500_h17_n1.4": 21.19
+   },
+   "per_scenario_door_h": {
+    "B300_n0.7": null,
+    "B300_n1.0": null,
+    "B300_n1.4": 57.64,
+    "B500_n0.7": null,
+    "B500_n1.0": 32.52,
+    "B500_n1.4": 33.64,
+    "B800_n0.7": 20.55,
+    "B800_n1.0": 22.29,
+    "B800_n1.4": 26.1,
+    "B1000_h17_n0.7": 15.87,
+    "B1000_h17_n1.0": 18.36,
+    "B1000_h17_n1.4": 22.56,
+    "B1500_h17_n0.7": 12.81,
+    "B1500_h17_n1.0": 16.06,
+    "B1500_h17_n1.4": 20.81
+   },
+   "no_operator": {
+    "leave_by_h": 12.859,
+    "door_water_h": 12.805,
+    "via": "Rishel'evska St",
+    "bottleneck_edge": 0,
+    "bottleneck_dist_m": 0,
+    "bottleneck_name": "Rishel'evska St",
+    "route_km": 0.62
+   },
+   "operator_hindcast": {
+    "leave_by_h": 12.859,
+    "door_water_h": 12.805,
+    "via": "Rishel'evska St",
+    "bottleneck_edge": 0,
+    "bottleneck_dist_m": 0,
+    "bottleneck_name": "Rishel'evska St",
+    "route_km": 0.62
+   }
+  }
+ ]
+}

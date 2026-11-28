@@ -1,4 +1,4 @@
-/* Demo home page. Colours and fonts come from shared/tokens.css. */
+/* Home page. Colours and fonts come from shared/tokens.css. */
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -27,7 +27,6 @@ h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
   padding-bottom: 6px;
 }
 .brand { font-size: 18px; font-weight: 800; }
-.tag { font-size: 13px; color: var(--ink-2); }
 .top nav { margin-left: auto; display: flex; gap: 22px; font-size: 14px; font-weight: 600; }
 .top nav a { text-decoration: none; }
 .top nav a:hover { text-decoration: underline; }
@@ -41,7 +40,6 @@ h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
   padding-top: 56px;
   padding-bottom: 64px;
 }
-.over { font-size: 13px; color: var(--ink-2); margin-bottom: 14px; }
 h1 { font-size: clamp(34px, 4.6vw, 56px); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; }
 .lead { font-size: 18px; line-height: 1.5; margin-top: 20px; max-width: 62ch; }
 .cta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 30px; max-width: 660px; }
@@ -57,7 +55,6 @@ h1 { font-size: clamp(34px, 4.6vw, 56px); font-weight: 800; line-height: 1.05; l
 .btn.primary { background: var(--ink); color: var(--ground); }
 .btn.primary span { color: inherit; opacity: 0.75; }
 .btn:hover b { text-decoration: underline; }
-.fine { font-size: 13px; color: var(--ink-2); margin-top: 18px; max-width: 62ch; }
 
 .phone { justify-self: end; }
 .screen {
@@ -94,11 +91,6 @@ h3 { font-size: 17px; font-weight: 800; line-height: 1.25; }
 .try b { display: block; font-size: 16px; font-weight: 800; }
 .try span { display: block; font-size: 14px; color: var(--ink-2); line-height: 1.4; }
 
-.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
-.cols > div { border-top: 2px solid var(--ink); padding-top: 12px; }
-.cols ul { list-style: none; margin-top: 6px; }
-.cols li { font-size: 15px; line-height: 1.4; padding: 8px 0 6px; border-bottom: 1px solid var(--rule); color: var(--ink-2); }
-
 /* ---------- footer ---------- */
 .foot {
   border-top: 1px solid var(--rule);
@@ -115,7 +107,7 @@ h3 { font-size: 17px; font-weight: 800; line-height: 1.25; }
 @media (max-width: 900px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 32px; padding-bottom: 40px; }
   .phone { display: none; }
-  .steps, .cols { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .try { grid-template-columns: minmax(0, 1fr); }
   .top nav a:not(:last-child) { display: none; }
 }

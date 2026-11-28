@@ -1,0 +1,44 @@
+{
+ "config": "outputs/team/final/config.json (ensemble no_operator: earliest closure of 15 scenarios; safe zone 500 m, mainland)",
+ "start_lonlat": [
+  32.71511,
+  46.62956
+ ],
+ "before_report": {
+  "leave_by_h": 8.16,
+  "leave_by_local": "06 Jun 10:59",
+  "via": "Pershotravneva St",
+  "route_km": 0.9
+ },
+ "time_of_report_h": 6.0,
+ "time_of_report_local": "06 Jun 08:50",
+ "field_report": {
+  "type": "road blocked",
+  "road": "Pershotravneva St",
+  "edge_lonlat": [
+   [
+    32.71458,
+    46.62896
+   ],
+   [
+    32.71378,
+    46.62902
+   ]
+  ],
+  "sender": "registered responder device (report signed with the device key) - hypothetical",
+  "galileo_osnma_on_sender_receiver": "authenticated",
+  "osnma_basis": "11 Galileo satellites with authenticated ADKD0 in the real-sky OSNMAlib run (outputs/team/galileo/osnma_results.json); replayed, not a phone in Oleshky"
+ },
+ "after_report": {
+  "leave_by_h": 7.14,
+  "leave_by_local": "06 Jun 09:58",
+  "via": "Parkova St",
+  "route_km": 0.8
+ },
+ "report_sites_tested_on_route": 13,
+ "report_sites_without_deadline_change": 9,
+ "blocked_edges": 5,
+ "phone_card_before": "Leave by 10:59 via Pershotravneva St",
+ "phone_card_after": "Road blocked (verified report). Leave by 09:58 via Parkova St",
+ "note": "hypothetical field report; trust = signed report from a registered device + Galileo OSNMA status of its own receiver (protects the reporter's position against spoofing, does not authenticate the sender)"
+}

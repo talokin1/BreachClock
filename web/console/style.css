@@ -255,3 +255,42 @@ dl.kv dd { margin: 0; }
   .panel { border-left: 0; border-top: 1px solid var(--rule); }
   .legend { display: none; }
 }
+
+/* ---------- plan on real data ---------- */
+.profile { gap: 0; }
+.pf {
+  background: var(--ground);
+  border: 1px solid var(--ink);
+  padding: 7px 12px 5px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pf + .pf { border-left: 0; }
+.pf:first-child { border-radius: 3px 0 0 3px; }
+.pf:last-child { border-radius: 0 3px 3px 0; }
+.pf.on { background: var(--ink); color: var(--ground); }
+.maphint {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%);
+  padding: 8px 14px 6px;
+  background: var(--ink); color: var(--ground);
+  font-size: 14px; font-weight: 700;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.sw.river { background: var(--river); }
+.sw.safe { background: color-mix(in srgb, var(--way-ink) 22%, var(--map-land)); }
+.ticks { height: 20px; }
+.tickcap { position: absolute; left: 0; bottom: 6px; font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.tick { bottom: -15px; }
+.maplbl.place { font-size: 14px; font-weight: 700; letter-spacing: 0.01em; }
+.maplbl.place.strong { font-weight: 800; }
+.hg { width: 9px; height: 9px; background: var(--ink); border: 1.5px solid var(--route-casing); transform: rotate(45deg); }
+.zone[data-zone="B1"] .zsq { background: transparent; border-color: var(--ink); }
+.zone[data-zone="B2"] .zsq { background: var(--ink); border-color: var(--ink); }
+#street-via { margin-top: 8px; }
+.report + .two { margin-top: 4px; }
+.maplibregl-ctrl-group { border-radius: 3px; box-shadow: 0 0 0 1px var(--ink); }
+.axis span:last-child { transform: translateX(-50%); }
+td.num, th.num { white-space: nowrap; }
+.sw.safe { background: color-mix(in srgb, var(--way-ink) 14%, var(--map-land)); }

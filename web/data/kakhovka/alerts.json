@@ -1,0 +1,469 @@
+{
+ "spec": "EWSS CAMF Issue 1.2, March 2026 - https://www.gsc-europa.eu/node/7779",
+ "config": "outputs/team/final/config.json",
+ "scenario": {
+  "breach_utc": "2023-06-05T23:50:00",
+  "breach_kyiv": "2023-06-06T02:50:00"
+ },
+ "notes": [
+  "Onset = first water on the roads of the area (earliest of 15 scenarios). Under CAMF v1.2, A4 + A6/A7 are part of the Alert ID and are not modified by updates; the leave-by time per street goes to the app, not to EWSS.",
+  "Alert at T+10 min uses the 15-scenario ensemble (no operator data yet); the Update shows how the area can change later while the Alert ID stays the same.",
+  "All flooded road nodes lie inside the main ellipse by construction (smallest encodable ellipse that covers them).",
+  "A3 (provider) = 0 placeholder: provider list per country not yet published in CAMF v1.2."
+ ],
+ "messages": [
+  {
+   "town": "Kherson",
+   "message_type": "Alert",
+   "bits": "01011100111000001010011110000111100010010000000001001110110000100101000010010111001011101010010010010100010010100101000000",
+   "hex_122bit_left_aligned": "5CE0A78789004EC250972EA4944A500",
+   "fields": {
+    "A1": 1,
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A5": 3,
+    "A6": 0,
+    "A7": 1929,
+    "A8": 0,
+    "A9": 0,
+    "A10": 0,
+    "A11a": 2,
+    "A11b": 14,
+    "A12": 49744,
+    "A13": 77405,
+    "A14": 9,
+    "A15": 4,
+    "A16": 40,
+    "A17": 2,
+    "C7": 1,
+    "C8": 2,
+    "C9": 10,
+    "C10": 0
+   },
+   "alert_id_fields": {
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A6": 0,
+    "A7": 1929
+   },
+   "decoded": {
+    "hazard": "RESCUE - Dam failure or bursting of a dam",
+    "severity": "Extreme",
+    "onset_utc": "2023-06-06 08:08",
+    "onset_kyiv": "2023-06-06 11:08",
+    "onset_meaning": "first water on the roads of this area (earliest of the ensemble); fixed for the Alert ID",
+    "instructions": [
+     "IC-A-03: leave the area immediately and reach the evacuation point indicated by the area plotted in yellow",
+     "IC-B-15: Do not go near or in flooded waters. Do not walk or drive on a submerged road."
+    ],
+    "main_ellipse": {
+     "centre_lat": 46.62806,
+     "centre_lon": 32.6008,
+     "semi_major_km": 3.267,
+     "semi_minor_km": 0.722,
+     "azimuth_deg_from_east": 22.5
+    },
+    "secondary_ellipse_evacuation": {
+     "centre_lat": 46.64881,
+     "centre_lon": 32.57058,
+     "semi_major_km": 2.45,
+     "semi_minor_km": 0.542,
+     "azimuth_deg_from_east": 135.0
+    }
+   },
+   "checks": {
+    "round_trip_ok": true,
+    "flooded_road_nodes_inside_main_ellipse_by_construction": 1.0,
+    "n_flooded_road_nodes": 196,
+    "route_destinations_centre_lonlat": [
+     32.60101,
+     46.63337
+    ],
+    "safe_zone_reachable_in_camf": true,
+    "route_destinations_inside_secondary": 0.296,
+    "flooded_road_nodes_inside_secondary": 0.0
+   },
+   "generated_utc": "2023-06-06T00:00:00",
+   "ensemble": "no_operator (15 scenarios)"
+  },
+  {
+   "town": "Kherson",
+   "message_type": "Update",
+   "bits": "10011100111000001010011110000111100010010000000001001110110000100101000010010111001011101010010010010100010010100101000000",
+   "hex_122bit_left_aligned": "9CE0A78789004EC250972EA4944A500",
+   "fields": {
+    "A1": 2,
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A5": 3,
+    "A6": 0,
+    "A7": 1929,
+    "A8": 0,
+    "A9": 0,
+    "A10": 0,
+    "A11a": 2,
+    "A11b": 14,
+    "A12": 49744,
+    "A13": 77405,
+    "A14": 9,
+    "A15": 4,
+    "A16": 40,
+    "A17": 2,
+    "C7": 1,
+    "C8": 2,
+    "C9": 10,
+    "C10": 0
+   },
+   "alert_id_fields": {
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A6": 0,
+    "A7": 1929
+   },
+   "decoded": {
+    "hazard": "RESCUE - Dam failure or bursting of a dam",
+    "severity": "Extreme",
+    "onset_utc": "2023-06-06 08:08",
+    "onset_kyiv": "2023-06-06 11:08",
+    "onset_meaning": "first water on the roads of this area (earliest of the ensemble); fixed for the Alert ID",
+    "instructions": [
+     "IC-A-03: leave the area immediately and reach the evacuation point indicated by the area plotted in yellow",
+     "IC-B-15: Do not go near or in flooded waters. Do not walk or drive on a submerged road."
+    ],
+    "main_ellipse": {
+     "centre_lat": 46.62806,
+     "centre_lon": 32.6008,
+     "semi_major_km": 3.267,
+     "semi_minor_km": 0.722,
+     "azimuth_deg_from_east": 22.5
+    },
+    "secondary_ellipse_evacuation": {
+     "centre_lat": 46.64881,
+     "centre_lon": 32.57058,
+     "semi_major_km": 2.45,
+     "semi_minor_km": 0.542,
+     "azimuth_deg_from_east": 135.0
+    }
+   },
+   "checks": {
+    "round_trip_ok": true,
+    "flooded_road_nodes_inside_main_ellipse_by_construction": 1.0,
+    "n_flooded_road_nodes": 196,
+    "route_destinations_centre_lonlat": [
+     32.60085,
+     46.63339
+    ],
+    "safe_zone_reachable_in_camf": true,
+    "route_destinations_inside_secondary": 0.299,
+    "flooded_road_nodes_inside_secondary": 0.0,
+    "alert_id_unchanged": true
+   },
+   "generated_utc": "2023-06-06T05:50:00",
+   "ensemble": "operator_hindcast (2 scenarios)"
+  },
+  {
+   "town": "Oleshky",
+   "message_type": "Alert",
+   "bits": "01011100111000001010011110000111001011110000000000101110110000100100111010010111010000111010000100000000000000000000000000",
+   "hex_122bit_left_aligned": "5CE0A7872F002EC24E9743A10000000",
+   "fields": {
+    "A1": 1,
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A5": 3,
+    "A6": 0,
+    "A7": 1839,
+    "A8": 0,
+    "A9": 0,
+    "A10": 0,
+    "A11a": 1,
+    "A11b": 14,
+    "A12": 49742,
+    "A13": 77447,
+    "A14": 8,
+    "A15": 8,
+    "A16": 0,
+    "A17": 0,
+    "C7": 0,
+    "C8": 0,
+    "C9": 0,
+    "C10": 0
+   },
+   "alert_id_fields": {
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A6": 0,
+    "A7": 1839
+   },
+   "decoded": {
+    "hazard": "RESCUE - Dam failure or bursting of a dam",
+    "severity": "Extreme",
+    "onset_utc": "2023-06-06 06:38",
+    "onset_kyiv": "2023-06-06 09:38",
+    "onset_meaning": "first water on the roads of this area (earliest of the ensemble); fixed for the Alert ID",
+    "instructions": [
+     "IC-A-02: leave the area immediately",
+     "IC-B-15: Do not go near or in flooded waters. Do not walk or drive on a submerged road."
+    ],
+    "main_ellipse": {
+     "centre_lat": 46.62257,
+     "centre_lon": 32.71616,
+     "semi_major_km": 2.416,
+     "semi_minor_km": 2.416,
+     "azimuth_deg_from_east": -90.0
+    },
+    "secondary_ellipse_evacuation": null
+   },
+   "checks": {
+    "round_trip_ok": true,
+    "flooded_road_nodes_inside_main_ellipse_by_construction": 1.0,
+    "n_flooded_road_nodes": 574,
+    "route_destinations_centre_lonlat": [
+     32.72125,
+     46.62081
+    ],
+    "safe_zone_reachable_in_camf": false,
+    "route_destinations_inside_secondary": 0.0,
+    "flooded_road_nodes_inside_secondary": null
+   },
+   "generated_utc": "2023-06-06T00:00:00",
+   "ensemble": "no_operator (15 scenarios)"
+  },
+  {
+   "town": "Oleshky",
+   "message_type": "Update",
+   "bits": "10011100111000001010011110000111001011110000000001001110110000100100111110010111010000110010000100000000010010010000100000",
+   "hex_122bit_left_aligned": "9CE0A7872F004EC24F9743210049080",
+   "fields": {
+    "A1": 2,
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A5": 3,
+    "A6": 0,
+    "A7": 1839,
+    "A8": 0,
+    "A9": 0,
+    "A10": 0,
+    "A11a": 2,
+    "A11b": 14,
+    "A12": 49743,
+    "A13": 77446,
+    "A14": 8,
+    "A15": 8,
+    "A16": 0,
+    "A17": 2,
+    "C7": 1,
+    "C8": 1,
+    "C9": 1,
+    "C10": 0
+   },
+   "alert_id_fields": {
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A6": 0,
+    "A7": 1839
+   },
+   "decoded": {
+    "hazard": "RESCUE - Dam failure or bursting of a dam",
+    "severity": "Extreme",
+    "onset_utc": "2023-06-06 06:38",
+    "onset_kyiv": "2023-06-06 09:38",
+    "onset_meaning": "first water on the roads of this area (earliest of the ensemble); fixed for the Alert ID",
+    "instructions": [
+     "IC-A-03: leave the area immediately and reach the evacuation point indicated by the area plotted in yellow",
+     "IC-B-15: Do not go near or in flooded waters. Do not walk or drive on a submerged road."
+    ],
+    "main_ellipse": {
+     "centre_lat": 46.62531,
+     "centre_lon": 32.71341,
+     "semi_major_km": 2.416,
+     "semi_minor_km": 2.416,
+     "azimuth_deg_from_east": -90.0
+    },
+    "secondary_ellipse_evacuation": {
+     "centre_lat": 46.60403,
+     "centre_lon": 32.71958,
+     "semi_major_km": 1.208,
+     "semi_minor_km": 1.208,
+     "azimuth_deg_from_east": 281.25
+    }
+   },
+   "checks": {
+    "round_trip_ok": true,
+    "flooded_road_nodes_inside_main_ellipse_by_construction": 1.0,
+    "n_flooded_road_nodes": 501,
+    "route_destinations_centre_lonlat": [
+     32.7217,
+     46.62135
+    ],
+    "safe_zone_reachable_in_camf": true,
+    "route_destinations_inside_secondary": 0.147,
+    "flooded_road_nodes_inside_secondary": 0.004,
+    "alert_id_unchanged": true
+   },
+   "generated_utc": "2023-06-06T05:50:00",
+   "ensemble": "operator_hindcast (2 scenarios)"
+  },
+  {
+   "town": "Hola Prystan",
+   "message_type": "Alert",
+   "bits": "01011100111000001010011110000111011001010000000001001110110000100010101010010111001000000010000011101011010101001100000000",
+   "hex_122bit_left_aligned": "5CE0A78765004EC22A972020EB54C00",
+   "fields": {
+    "A1": 1,
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A5": 3,
+    "A6": 0,
+    "A7": 1893,
+    "A8": 0,
+    "A9": 0,
+    "A10": 0,
+    "A11a": 2,
+    "A11b": 14,
+    "A12": 49706,
+    "A13": 77376,
+    "A14": 8,
+    "A15": 7,
+    "A16": 22,
+    "A17": 2,
+    "C7": 2,
+    "C8": 4,
+    "C9": 24,
+    "C10": 0
+   },
+   "alert_id_fields": {
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A6": 0,
+    "A7": 1893
+   },
+   "decoded": {
+    "hazard": "RESCUE - Dam failure or bursting of a dam",
+    "severity": "Extreme",
+    "onset_utc": "2023-06-06 07:32",
+    "onset_kyiv": "2023-06-06 10:32",
+    "onset_meaning": "first water on the roads of this area (earliest of the ensemble); fixed for the Alert ID",
+    "instructions": [
+     "IC-A-03: leave the area immediately and reach the evacuation point indicated by the area plotted in yellow",
+     "IC-B-15: Do not go near or in flooded waters. Do not walk or drive on a submerged road."
+    ],
+    "main_ellipse": {
+     "centre_lat": 46.52369,
+     "centre_lon": 32.52115,
+     "semi_major_km": 2.416,
+     "semi_minor_km": 1.787,
+     "azimuth_deg_from_east": -28.125
+    },
+    "secondary_ellipse_evacuation": {
+     "centre_lat": 46.48541,
+     "centre_lon": 32.49141,
+     "semi_major_km": 3.02,
+     "semi_minor_km": 2.233,
+     "azimuth_deg_from_east": 241.88
+    }
+   },
+   "checks": {
+    "round_trip_ok": true,
+    "flooded_road_nodes_inside_main_ellipse_by_construction": 1.0,
+    "n_flooded_road_nodes": 696,
+    "route_destinations_centre_lonlat": [
+     32.50876,
+     46.50681
+    ],
+    "safe_zone_reachable_in_camf": true,
+    "route_destinations_inside_secondary": 0.999,
+    "flooded_road_nodes_inside_secondary": 0.0
+   },
+   "generated_utc": "2023-06-06T00:00:00",
+   "ensemble": "no_operator (15 scenarios)"
+  },
+  {
+   "town": "Hola Prystan",
+   "message_type": "Update",
+   "bits": "10011100111000001010011110000111011001010000000001001110110000100010101010010111001000000010000011101011010101001100000000",
+   "hex_122bit_left_aligned": "9CE0A78765004EC22A972020EB54C00",
+   "fields": {
+    "A1": 2,
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A5": 3,
+    "A6": 0,
+    "A7": 1893,
+    "A8": 0,
+    "A9": 0,
+    "A10": 0,
+    "A11a": 2,
+    "A11b": 14,
+    "A12": 49706,
+    "A13": 77376,
+    "A14": 8,
+    "A15": 7,
+    "A16": 22,
+    "A17": 2,
+    "C7": 2,
+    "C8": 4,
+    "C9": 24,
+    "C10": 0
+   },
+   "alert_id_fields": {
+    "A2": 231,
+    "A3": 0,
+    "A4": 83,
+    "A6": 0,
+    "A7": 1893
+   },
+   "decoded": {
+    "hazard": "RESCUE - Dam failure or bursting of a dam",
+    "severity": "Extreme",
+    "onset_utc": "2023-06-06 07:32",
+    "onset_kyiv": "2023-06-06 10:32",
+    "onset_meaning": "first water on the roads of this area (earliest of the ensemble); fixed for the Alert ID",
+    "instructions": [
+     "IC-A-03: leave the area immediately and reach the evacuation point indicated by the area plotted in yellow",
+     "IC-B-15: Do not go near or in flooded waters. Do not walk or drive on a submerged road."
+    ],
+    "main_ellipse": {
+     "centre_lat": 46.52369,
+     "centre_lon": 32.52115,
+     "semi_major_km": 2.416,
+     "semi_minor_km": 1.787,
+     "azimuth_deg_from_east": -28.125
+    },
+    "secondary_ellipse_evacuation": {
+     "centre_lat": 46.48541,
+     "centre_lon": 32.49141,
+     "semi_major_km": 3.02,
+     "semi_minor_km": 2.233,
+     "azimuth_deg_from_east": 241.88
+    }
+   },
+   "checks": {
+    "round_trip_ok": true,
+    "flooded_road_nodes_inside_main_ellipse_by_construction": 1.0,
+    "n_flooded_road_nodes": 655,
+    "route_destinations_centre_lonlat": [
+     32.50879,
+     46.5068
+    ],
+    "safe_zone_reachable_in_camf": true,
+    "route_destinations_inside_secondary": 0.998,
+    "flooded_road_nodes_inside_secondary": 0.0,
+    "alert_id_unchanged": true
+   },
+   "generated_utc": "2023-06-06T05:50:00",
+   "ensemble": "operator_hindcast (2 scenarios)"
+  }
+ ]
+}
