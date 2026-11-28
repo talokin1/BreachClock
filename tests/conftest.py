@@ -4,10 +4,16 @@ from __future__ import annotations
 
 import functools
 import http.server
+import sys
 import threading
 from pathlib import Path
 
 import pytest
+
+# The routing module is imported as `routing`, so src/ has to be on the path.
+SRC = Path(__file__).resolve().parents[1] / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
 
 WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 
