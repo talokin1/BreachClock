@@ -53,6 +53,7 @@ body[data-state="calm"] .top { border-bottom: 1px solid var(--rule); }
   font-weight: 800;
 }
 .band[data-tone="safe"] { background: var(--way); }
+.band[data-tone="soon"] { background: var(--soon); color: var(--on-soon); }
 #band-clock { font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ---------- card ---------- */
@@ -71,6 +72,7 @@ body[data-state="calm"] .top { border-bottom: 1px solid var(--rule); }
 .timer b { font-size: 120px; font-weight: 800; }
 .timer i { font-style: normal; font-size: 28px; letter-spacing: 0; margin: 0 14px 0 4px; }
 .timer.long b { font-size: 96px; }
+.timer.now b { font-size: 104px; color: var(--act-ink); }
 
 .by { font-size: 24px; font-weight: 800; margin: 14px 4px 0; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .range { font-size: 14px; color: var(--ink-2); margin: 2px 4px 0; }
@@ -116,6 +118,10 @@ body[data-state="calm"] .top { border-bottom: 1px solid var(--rule); }
 }
 
 .head { font-size: 56px; font-weight: 800; line-height: 1; margin: 12px 4px 0; letter-spacing: -0.02em; }
+.head.small { font-size: 40px; }
+.sign.dark { background: var(--ink); color: var(--ground); }
+.mk.dest.refuge { background: var(--ink); }
+.loading { grid-column: 1 / -1; margin: 0; padding: 14px 4px; font-size: 15px; }
 .headrow { display: flex; align-items: center; gap: 16px; margin: 12px 4px 0; }
 .headrow .head { margin: 0; }
 .pict {
@@ -162,8 +168,10 @@ ol.todo li::before { content: counter(n); font-weight: 800; }
   font-size: 14px; font-weight: 700;
   pointer-events: none;
 }
-body[data-kind="no_route"]:not([data-show-map]) .mapwrap { display: none; }
-body[data-kind="no_route"]:not([data-show-map]) .actions { margin-bottom: auto; }
+body[data-kind="nowhere"]:not([data-show-map]) .mapwrap,
+body[data-kind="stay"]:not([data-show-map]) .mapwrap { display: none; }
+body[data-kind="nowhere"]:not([data-show-map]) .actions,
+body[data-kind="stay"]:not([data-show-map]) .actions { margin-bottom: auto; }
 .me-dot {
   width: 16px; height: 16px; border-radius: 50%;
   background: var(--ink); border: 3px solid var(--route-casing); box-shadow: 0 0 0 2px var(--ink);
@@ -199,6 +207,7 @@ body[data-kind="no_route"]:not([data-show-map]) .actions { margin-bottom: auto; 
 .steps li::before { content: counter(n); font-weight: 800; }
 .steps li span { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .steps li.first b::after { content: ", closes first"; font-weight: 400; color: var(--soon-ink); }
+.steps li { grid-template-columns: 26px minmax(0, 1fr); }
 .steps .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 
 /* ---------- footer ---------- */

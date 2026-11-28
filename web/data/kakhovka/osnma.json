@@ -1,0 +1,521 @@
+{
+ "icd_test_vectors": {
+  "label": "icd_config1",
+  "tags_auth": 12532,
+  "tags_failed": 0,
+  "data_auth": 6144,
+  "kroot_auth": 176,
+  "warnings": 0,
+  "errors": 0,
+  "runtime_s": 7.1,
+  "per_satellite": {
+   "E02": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E03": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 54
+    },
+    "failed": {}
+   },
+   "E04": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E05": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E07": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E08": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E09": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 54
+    },
+    "failed": {}
+   },
+   "E10": {
+    "auth": {
+     "ADKD0": 117,
+     "ADKD4": 54,
+     "ADKD12": 107
+    },
+    "failed": {}
+   },
+   "E11": {
+    "auth": {
+     "ADKD0": 117,
+     "ADKD4": 59,
+     "ADKD12": 107
+    },
+    "failed": {}
+   },
+   "E12": {
+    "auth": {
+     "ADKD0": 117,
+     "ADKD4": 59,
+     "ADKD12": 107
+    },
+    "failed": {}
+   },
+   "E13": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 13,
+     "ADKD12": 67
+    },
+    "failed": {}
+   },
+   "E14": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 92,
+     "ADKD4": 43
+    },
+    "failed": {}
+   },
+   "E15": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E18": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E19": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 57,
+     "ADKD12": 106
+    },
+    "failed": {}
+   },
+   "E21": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E24": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E25": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 77,
+     "ADKD4": 28
+    },
+    "failed": {}
+   },
+   "E26": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 53,
+     "ADKD12": 102
+    },
+    "failed": {}
+   },
+   "E27": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 90,
+     "ADKD4": 41
+    },
+    "failed": {}
+   },
+   "E30": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 7,
+     "ADKD12": 54
+    },
+    "failed": {}
+   },
+   "E31": {
+    "auth": {
+     "ADKD0": 117,
+     "ADKD4": 59,
+     "ADKD12": 107
+    },
+    "failed": {}
+   },
+   "E34": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E36": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 47,
+     "ADKD4": 2
+    },
+    "failed": {}
+   }
+  },
+  "expected": {
+   "tags_auth": 12532,
+   "data_auth": 6144,
+   "kroot_auth": 176,
+   "warnings": 0,
+   "errors": 0
+  },
+  "matches_expected": true
+ },
+ "spoofing_test": {
+  "label": "icd_config1_forged_E02",
+  "tags_auth": 12282,
+  "tags_failed": 250,
+  "data_auth": 5918,
+  "kroot_auth": 176,
+  "warnings": 0,
+  "errors": 250,
+  "runtime_s": 7.2,
+  "per_satellite": {
+   "E02": {
+    "auth": {
+     "ADKD4": 59
+    },
+    "failed": {
+     "ADKD0": 142,
+     "ADKD12": 108
+    }
+   },
+   "E03": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 54
+    },
+    "failed": {}
+   },
+   "E04": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E05": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E07": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E08": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E09": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 54
+    },
+    "failed": {}
+   },
+   "E10": {
+    "auth": {
+     "ADKD0": 117,
+     "ADKD4": 54,
+     "ADKD12": 107
+    },
+    "failed": {}
+   },
+   "E11": {
+    "auth": {
+     "ADKD0": 117,
+     "ADKD4": 59,
+     "ADKD12": 107
+    },
+    "failed": {}
+   },
+   "E12": {
+    "auth": {
+     "ADKD0": 117,
+     "ADKD4": 59,
+     "ADKD12": 107
+    },
+    "failed": {}
+   },
+   "E13": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 13,
+     "ADKD12": 67
+    },
+    "failed": {}
+   },
+   "E14": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 92,
+     "ADKD4": 43
+    },
+    "failed": {}
+   },
+   "E15": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E18": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E19": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 57,
+     "ADKD12": 106
+    },
+    "failed": {}
+   },
+   "E21": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E24": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E25": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 77,
+     "ADKD4": 28
+    },
+    "failed": {}
+   },
+   "E26": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 53,
+     "ADKD12": 102
+    },
+    "failed": {}
+   },
+   "E27": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 90,
+     "ADKD4": 41
+    },
+    "failed": {}
+   },
+   "E30": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 7,
+     "ADKD12": 54
+    },
+    "failed": {}
+   },
+   "E31": {
+    "auth": {
+     "ADKD0": 117,
+     "ADKD4": 59,
+     "ADKD12": 107
+    },
+    "failed": {}
+   },
+   "E34": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD4": 59,
+     "ADKD12": 108
+    },
+    "failed": {}
+   },
+   "E36": {
+    "auth": {
+     "ADKD0": 118,
+     "ADKD12": 47,
+     "ADKD4": 2
+    },
+    "failed": {}
+   }
+  },
+  "forged": {
+   "svid": 2,
+   "field": "word type 1, mean anomaly M0 (1 bit)",
+   "pages_modified": 120
+  }
+ },
+ "real_sky_recording": {
+  "label": "real_sky_sbf",
+  "tags_auth": 4711,
+  "tags_failed": 0,
+  "data_auth": 3073,
+  "kroot_auth": 56,
+  "warnings": 0,
+  "errors": 0,
+  "runtime_s": 3.4,
+  "per_satellite": {
+   "E04": {
+    "auth": {
+     "ADKD0": 151,
+     "ADKD4": 12,
+     "ADKD12": 44
+    },
+    "failed": {}
+   },
+   "E06": {
+    "auth": {
+     "ADKD0": 110,
+     "ADKD4": 51,
+     "ADKD12": 97
+    },
+    "failed": {}
+   },
+   "E13": {
+    "auth": {
+     "ADKD0": 101,
+     "ADKD4": 51,
+     "ADKD12": 91
+    },
+    "failed": {}
+   },
+   "E15": {
+    "auth": {
+     "ADKD0": 153,
+     "ADKD4": 37,
+     "ADKD12": 109
+    },
+    "failed": {}
+   },
+   "E19": {
+    "auth": {
+     "ADKD0": 153,
+     "ADKD4": 51,
+     "ADKD12": 123
+    },
+    "failed": {}
+   },
+   "E21": {
+    "auth": {
+     "ADKD0": 153,
+     "ADKD12": 83,
+     "ADKD4": 28
+    },
+    "failed": {}
+   },
+   "E23": {
+    "auth": {
+     "ADKD0": 151,
+     "ADKD12": 43,
+     "ADKD4": 13
+    },
+    "failed": {}
+   },
+   "E27": {
+    "auth": {
+     "ADKD0": 153,
+     "ADKD4": 61,
+     "ADKD12": 114
+    },
+    "failed": {}
+   },
+   "E29": {
+    "auth": {
+     "ADKD0": 153,
+     "ADKD4": 76,
+     "ADKD12": 143
+    },
+    "failed": {}
+   },
+   "E30": {
+    "auth": {
+     "ADKD0": 153,
+     "ADKD4": 12,
+     "ADKD12": 66
+    },
+    "failed": {}
+   },
+   "E34": {
+    "auth": {
+     "ADKD0": 152,
+     "ADKD12": 125,
+     "ADKD4": 60
+    },
+    "failed": {}
+   }
+  }
+ },
+ "library": "OSNMAlib https://github.com/Algafix/OSNMA (EUPL-1.2), unmodified"
+}

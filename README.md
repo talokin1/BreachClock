@@ -2,7 +2,7 @@
 
 Dam breach plans that tell every street when to leave and which road to take. Works offline.
 
-Live demo on synthetic data: https://talokin1.github.io/BreachClock/
+Live site, a replay of the Kakhovka dam breach of 2023: https://talokin1.github.io/BreachClock/
 
 ## What it does
 
@@ -21,8 +21,8 @@ positioning and verification of field reports.
 python -m http.server 8000 --directory web
 ```
 
-- Demo home page: http://localhost:8000/
-- Operator console: http://localhost:8000/console/ (self-running demo: `?demo=1`)
+- Home page: http://localhost:8000/
+- Operator console: http://localhost:8000/console/ (self-running replay: `?demo=1`)
 - Resident app: http://localhost:8000/citizen/ (open once with a network, then it works in airplane mode)
 
 More options in [web/README.md](web/README.md).
@@ -38,7 +38,7 @@ pytest
 ## Structure
 
 ```
-web/        operator console, resident app, shared styles, demo data
+web/        operator console, resident app, shared styles, the Kakhovka plan
 tests/      acceptance tests (pytest, Playwright)
 src/        breach model, routing, alerts, API
 configs/    dam and scenario configs

@@ -1,9 +1,10 @@
 // Service worker for the resident app. Keeps the app and the plan on the phone (AC-11.1).
-// App files: cache first. The plan: network first, so a fresh plan replaces the old one,
+// App files: cache first. Plan data: network first, so a fresh plan replaces the old one,
 // and the saved copy is used when there is no network.
+// The driving plan is saved at install. The walking plan is saved the first time it is opened.
 
-const CACHE = "breachclock-citizen-v2";
-const PLAN_PATH = "/synthetic/plan.json";
+const CACHE = "breachclock-citizen-v3";
+const DATA = "../data/kakhovka";
 const SHELL = [
   "./",
   "./index.html",
@@ -16,7 +17,11 @@ const SHELL = [
   "../vendor/overpass/overpass-latin-wght-normal.woff2",
   "../vendor/maplibre-gl/maplibre-gl.js",
   "../vendor/maplibre-gl/maplibre-gl.css",
-  "../synthetic/plan.json",
+  `${DATA}/car/map.json`,
+  `${DATA}/car/index.json`,
+  `${DATA}/car/water.png`,
+  `${DATA}/car/safe.png`,
+  `${DATA}/car/standing_water.png`,
 ];
 
 self.addEventListener("install", (event) => {
@@ -37,7 +42,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (url.pathname.endsWith(PLAN_PATH)) {
+  if (url.pathname.includes("/data/")) {
     event.respondWith(
       fetch(req)
         .then((res) => {

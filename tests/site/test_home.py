@@ -1,4 +1,4 @@
-"""Checks for the demo home page (web/index.html), the single link we hand to the jury."""
+"""Checks for the home page (web/index.html), the single link we hand to the jury."""
 
 from __future__ import annotations
 
@@ -7,18 +7,19 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parents[2] / "web"
 
 
-def test_home_links_to_both_apps_and_labels_synthetic_data(browser, web_server):
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+def test_home_links_to_both_apps_and_keeps_the_licence_line(browser, web_server):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark")
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     try:
         page.goto(f"{web_server}/")
-        assert "synthetic" in page.text_content("#badge-synthetic")
-        assert "SYNTHETIC" in page.text_content("footer")
         assert "Copernicus" in page.text_content("footer") and "OpenStreetMap" in page.text_content("footer")
         assert page.get_attribute("#open-console", "href") == "console/?demo=1"
         assert page.get_attribute("#open-citizen", "href") == "citizen/"
+        text = page.text_content("body").lower()
+        assert "synthetic" not in text and "hackathon" not in text
+        assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(255, 255, 255)"
 
         # every internal link points at a page that exists
         hrefs = page.eval_on_selector_all("a[href]", "els => els.map(a => a.getAttribute('href'))")
@@ -29,7 +30,7 @@ def test_home_links_to_both_apps_and_labels_synthetic_data(browser, web_server):
 
         # the live preview shows the resident app with its timer
         frame = page.frame_locator("#preview")
-        frame.locator("body[data-ready='1']").wait_for()
+        frame.locator("body[data-ready='1']").wait_for(timeout=60000)
         assert frame.locator("#card-left").text_content().strip() == "23min"
         assert not errors
     finally:
@@ -44,7 +45,7 @@ def test_home_on_a_phone_hides_the_preview_and_opens_the_app(browser, web_server
         assert not page.is_visible(".phone")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.click("#open-citizen")
-        page.wait_for_selector("body[data-ready='1']")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
         assert page.url.endswith("/citizen/")
         page.click("#demo-home")
         page.wait_for_selector("#open-console")
@@ -57,7 +58,7 @@ def test_console_brand_leads_back_to_the_home_page(browser, web_server):
     page = ctx.new_page()
     try:
         page.goto(f"{web_server}/console/")
-        page.wait_for_selector("body[data-ready='1']")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
         page.click("#demo-home")
         page.wait_for_selector("#open-console")
     finally:

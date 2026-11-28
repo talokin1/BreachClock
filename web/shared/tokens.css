@@ -1,7 +1,7 @@
 /* BreachClock design tokens, shared by the console and the resident app.
    Colour meanings follow ISO 22324: red act now, yellow get ready, green way out and safe.
    Blue is water and nothing else. Zone B (no road left) has no colour, only an outline.
-   Light is the default, dark follows the device. "?theme=dark" or "?theme=light" forces one. */
+   The theme is light. "?theme=dark" switches to the dark one. */
 
 @font-face {
   font-family: "Overpass";
@@ -47,29 +47,6 @@
   --node-fill: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --ground: #121212;
-    --ink: #f0f0ee;
-    --ink-2: #a3a3a0;
-    --rule: #2e2e2e;
-    --hover: #1c1c1c;
-    --act-ink: #ff6a5c;
-    --soon: #f2b33d;
-    --soon-ink: #f2b33d;
-    --way-ink: #3dbe7a;
-    --map-land: #1a1a1a;
-    --water-fast: #1e3346;
-    --water-all: #2b4a66;
-    --water-ink: #a9c6e2;
-    --river: #5b8dbd;
-    --road: #6b6b69;
-    --road-never: #3d3d3c;
-    --route-casing: #121212;
-    --node-fill: #f0f0ee;
-  }
-}
 :root[data-theme="dark"] {
   color-scheme: dark;
   --ground: #121212;
