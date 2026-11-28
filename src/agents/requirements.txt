@@ -1,0 +1,8 @@
+# Update pipeline dependencies (versions it was tested with). Every entry is in ATTRIBUTION.md.
+numpy>=2.5
+pyyaml>=6.0
+requests>=2.34
+rasterio>=1.5
+pandas>=3.1
+pyarrow>=26.0
+pytest>=9.2
