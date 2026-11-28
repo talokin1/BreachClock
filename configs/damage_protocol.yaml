@@ -1,0 +1,57 @@
+# Damage assessment protocol for src/damage, version 1. Results: ROOT/results/v1.
+# Fixed before the first comparison with the reference. Do not change it after that run: a changed
+# method gets a new version of this file and a new results note. Thresholds below are our choice,
+# made before looking at the reference, and are not tuned afterwards. Sensitivity to them is reported
+# separately as information.
+
+version: 1
+
+event:
+  name: flood in South West Poland, September 2024 (EMSR756)
+  peak: 2024-09-15            # Stronie Slaskie dam failed in the morning of this day
+  utm_epsg: 32633
+
+reference:
+  source: Copernicus EMS Rapid Mapping EMSR756, grading products (builtUpP), photo-interpretation of
+    WorldView-3 and GeoEye-1 images of 23-25.09.2024
+  aois: [13, 14, 15, 16, 17, 18, 19, 20]
+  # Where an area has a monitoring product, it is the latest grading and replaces the first one.
+  prefer_monitoring: true
+  affected_grades: [Possibly damaged, Damaged, Destroyed]
+  severe_grades: [Damaged, Destroyed]
+  evaluation_area: areaOfInterestA polygon of each product
+
+buildings:
+  source: OpenStreetMap building=* polygons through the Overpass API
+  min_area_m2: 20             # sheds and kiosks are not graded by CEMS
+  match_m: 10                 # a CEMS point within this distance of a footprint marks it affected
+
+scenes:
+  s2:
+    pre: 2024-09-06           # relative orbit 122, clear over all areas
+    post: 2024-09-21          # same orbit, clear, two days before the reference images
+  s1:                         # gamma0 terrain-flattened, Lee 5x5, same track before and after
+    - {track: descending-124, pre: 2024-09-03, post: 2024-09-15}   # 05:01 UTC on the flood day
+    - {track: ascending-175, pre: 2024-09-06, post: 2024-09-18}    # 16:35 UTC three days later
+  resolution_m: 10
+
+rules:                        # one flag per 10 m pixel, a pixel needs valid data on both dates
+  s2_vegetation_loss: 0.20    # NDVI before minus NDVI after at least this: mud, debris, scoured ground
+  s2_new_water: 0.0           # NDWI after above this and NDWI before at or below it (McFeeters, 1996)
+  s1_darkening_db: -3.0       # VV after minus VV before at most this, and VV after below s1_water_db
+  s1_water_db: -15.0
+  s1_brightening_db: 3.0      # VV after minus VV before at least this: water against walls (double bounce)
+
+assessment:
+  ring_m: 10                  # a building is flagged when a flagged pixel lies under it or within this ring
+  signals:
+    sentinel2: [s2_vegetation_loss, s2_new_water]
+    sentinel1: [s1_darkening_db, s1_brightening_db]
+    combined: [s2_vegetation_loss, s2_new_water, s1_darkening_db, s1_brightening_db]
+
+metrics:
+  # Building level: reference affected vs our flag, per area and in total.
+  building: [POD, FAR, CSI, detection rate per grade]
+  # Block level: 100 m cells that hold at least one building. Sentinel pixels are 10 m, so a single
+  # building is near the limit of what they can resolve (challenge text, data limitations).
+  block_m: 100
