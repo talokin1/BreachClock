@@ -10,6 +10,7 @@ Colours and fonts for both clients live in `shared/tokens.css`.
 python -m http.server 8000 --directory web
 ```
 
+- Demo home page, the one link we share: http://localhost:8000/
 - Console: http://localhost:8000/console/
 - Console demo, runs by itself: http://localhost:8000/console/?demo=1
 - Resident app: http://localhost:8000/citizen/ (open once with a network, then it works in airplane mode)
@@ -44,8 +45,8 @@ When real results exist, only `PLAN_URL` in `citizen/app.js` and `DATA_URL` in `
 
 ## Proposed file contents (to agree with routes)
 
-The file format fixes only `version` and `created_at` for `plan.json`. The clients currently expect
-the following. Field names follow the road graph files `nodes.parquet` and `edges.parquet`.
+The technical specification fixes only `version` and `created_at` for `plan.json`. The clients currently expect
+the following. Field names follow `nodes.parquet` and `edges.parquet` from section 6.
 
 | Field | In | Content |
 |---|---|---|
@@ -69,5 +70,12 @@ the following. Field names follow the road graph files `nodes.parquet` and `edge
 ```
 pip install pytest playwright
 python -m playwright install chromium
-python -m pytest tests/console tests/citizen
+python -m pytest tests/console tests/citizen tests/site
 ```
+
+## Publishing
+
+`.github/workflows/pages.yml` publishes this folder to GitHub Pages on every push to `main` that touches `web/`.
+It runs only in the public repository `talokin1/BreachClock`, where Pages source must be "GitHub Actions".
+The site address is https://talokin1.github.io/BreachClock/. All paths in the site are relative, so it
+works under the repository subfolder.

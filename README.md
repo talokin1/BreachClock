@@ -2,6 +2,8 @@
 
 Dam breach plans that tell every street when to leave and which road to take. Works offline.
 
+Live demo on synthetic data: https://talokin1.github.io/BreachClock/
+
 ## What it does
 
 For a dam, BreachClock runs a set of breach scenarios in advance. For every road it computes the moment the road
@@ -19,6 +21,7 @@ positioning and verification of field reports.
 python -m http.server 8000 --directory web
 ```
 
+- Demo home page: http://localhost:8000/
 - Operator console: http://localhost:8000/console/ (self-running demo: `?demo=1`)
 - Resident app: http://localhost:8000/citizen/ (open once with a network, then it works in airplane mode)
 

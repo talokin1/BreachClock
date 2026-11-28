@@ -27,7 +27,7 @@ button, select, textarea { font: inherit; color: inherit; }
   flex-shrink: 0;
 }
 .top > * { display: flex; align-items: center; }
-.brand { font-size: 18px; font-weight: 800; padding-right: 14px; margin-right: -14px; position: relative; }
+.brand { color: inherit; text-decoration: none; font-size: 18px; font-weight: 800; padding-right: 14px; margin-right: -14px; position: relative; }
 .brand::after { content: ""; position: absolute; right: 0; top: 16px; bottom: 16px; width: 1px; background: var(--rule); }
 .dam { gap: 14px; white-space: nowrap; }
 .dam b { font-weight: 700; }
