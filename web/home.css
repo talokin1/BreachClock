@@ -37,8 +37,8 @@ h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
   grid-template-columns: minmax(0, 1fr) 300px;
   gap: 64px;
   align-items: center;
-  padding-top: 56px;
-  padding-bottom: 64px;
+  padding-top: 36px;
+  padding-bottom: 48px;
 }
 .tag {
   display: inline-block;
@@ -50,8 +50,9 @@ h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
   letter-spacing: 0.06em;
 }
 h1 { font-size: clamp(34px, 4.6vw, 56px); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; }
-.lead { font-size: 18px; line-height: 1.5; margin-top: 20px; max-width: 62ch; }
-.cta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 30px; max-width: 660px; }
+.lead { font-size: 18px; line-height: 1.5; margin-top: 18px; max-width: 62ch; }
+.lead b { font-weight: 800; }
+.cta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 24px; max-width: 660px; }
 .btn {
   display: block;
   padding: 16px 18px 13px;
@@ -65,25 +66,47 @@ h1 { font-size: clamp(34px, 4.6vw, 56px); font-weight: 800; line-height: 1.05; l
 .btn.primary span { color: inherit; opacity: 0.75; }
 .btn:hover b { text-decoration: underline; }
 
-.before { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-top: 18px; max-width: 660px; font-size: 15px; }
-.before b { font-weight: 800; }
-.before .go { display: flex; gap: 18px; font-size: 14px; font-weight: 700; }
+/* the space line names the EU programmes above the fold */
+.eu { font-size: 14px; line-height: 1.45; color: var(--ink-2); margin-top: 12px; max-width: 660px; }
+
+/* before the breach: one value line, the map key of the app, two links */
+.before {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-top: 14px;
+  max-width: 660px;
+  padding: 10px 14px 9px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-size: 15px;
+}
+.before .val { flex: 1 1 100%; }
+.before .val b { font-weight: 800; }
+.before .key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--ink-2); }
+.before .key > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.before .ln { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--road-later); }
+.before .ln.never { border-color: var(--road-never); }
+.before .go { display: flex; gap: 18px; margin-left: auto; font-size: 14px; font-weight: 700; }
 
 .phone { justify-self: end; }
 .screen {
   width: 300px;
-  height: 632px;
+  height: 642px; /* 860 px of the app, scaled: the frame ends just under its offline status line */
   border: 8px solid var(--ink);
   border-radius: 30px;
   overflow: hidden;
   background: var(--ground);
 }
-.screen iframe { width: 390px; height: 844px; border: 0; transform: scale(0.7282); transform-origin: 0 0; display: block; }
+.screen iframe { width: 390px; height: 860px; border: 0; transform: scale(0.7282); transform-origin: 0 0; display: block; }
 figcaption { font-size: 12px; color: var(--ink-2); margin-top: 10px; text-align: center; max-width: 300px; }
 
 /* ---------- hindcast story and EU space strip ---------- */
 .story { border-top: 1px solid var(--rule); padding-top: 18px; padding-bottom: 18px; }
 .story p { font-size: 18px; font-weight: 700; line-height: 1.4; max-width: 70ch; }
+.story p.more { font-size: 16px; font-weight: 400; color: var(--ink-2); margin-top: 4px; }
+.story p.more b { color: var(--ink); font-weight: 800; }
 
 .space { border-top: 1px solid var(--rule); padding-top: 20px; padding-bottom: 28px; }
 .space h2 { font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 12px; color: var(--ink-2); }
@@ -92,6 +115,8 @@ figcaption { font-size: 12px; color: var(--ink-2); margin-top: 10px; text-align:
 .space-items a:hover b { text-decoration: underline; }
 .space-items b { display: block; font-size: 16px; font-weight: 800; }
 .space-items span { display: block; font-size: 14px; color: var(--ink-2); line-height: 1.4; margin-top: 2px; }
+.space-items span.do { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--ink); }
+.space-items span.do::after { content: " →"; }
 
 /* ---------- sections ---------- */
 .band { border-top: 1px solid var(--rule); padding-top: 44px; padding-bottom: 52px; }
@@ -106,6 +131,11 @@ h3 { font-size: 17px; font-weight: 800; line-height: 1.25; }
 .who { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
 .who > div { border-top: 2px solid var(--ink); padding-top: 12px; }
 .who p { margin-top: 6px; font-size: 15px; color: var(--ink-2); }
+.who .cmp { margin-top: 10px; }
+.who .cmp.new { color: var(--ink); }
+.who .k { display: block; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.who .cmp.new .k { color: var(--ink); }
+.delivery { margin-top: 24px; font-size: 15px; font-weight: 700; max-width: 70ch; }
 
 .try { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; border-top: 2px solid var(--ink); }
 .try a {
@@ -151,7 +181,7 @@ h3 { font-size: 17px; font-weight: 800; line-height: 1.25; }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 32px; padding-bottom: 40px; }
   /* the live preview sits below the buttons, smaller; a tap on it does not trap the page scroll */
   .phone { justify-self: center; }
-  .screen { width: 240px; height: 501px; border-radius: 26px; }
+  .screen { width: 240px; height: 510px; border-radius: 26px; }
   .screen iframe { transform: scale(0.5744); pointer-events: none; }
   figcaption { max-width: 240px; margin-left: auto; margin-right: auto; }
   .steps, .who { grid-template-columns: minmax(0, 1fr); gap: 24px; }
@@ -161,6 +191,10 @@ h3 { font-size: 17px; font-weight: 800; line-height: 1.25; }
 }
 @media (max-width: 560px) {
   .cta { grid-template-columns: minmax(0, 1fr); }
-  .cta #open-citizen { order: -1; }
+  /* on a phone the resident app comes first and gets the filled style */
+  .cta #open-citizen { order: -1; background: var(--ink); color: var(--ground); }
+  .cta #open-citizen span { color: inherit; opacity: 0.75; }
+  .cta #open-console { background: transparent; color: var(--ink); }
+  .cta #open-console span { color: var(--ink-2); opacity: 1; }
   .space-items { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }

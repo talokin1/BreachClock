@@ -277,9 +277,11 @@ def test_before_the_breach_explains_a_first_road_that_closes_before_the_deadline
         assert "After 19 h 36 min this road is gone" in text(page, "#card-gone")
         legend = text(page, "#map-legend")
         assert "Will be cut by the flood" in legend and "Does not flood" in legend
-        # the first road to close is labelled on the map with its closing time from the plan
+        # the first road to close is labelled on the map, on one line, with its street and its
+        # closing time after the breach from the plan
         labels = [x.replace("\u00a0", " ") for x in page.locator(".maplbl.road").all_text_contents()]
-        assert any("closes 19 h 36 min after the breach" in x for x in labels)
+        assert "\u0411\u043e\u0433\u0434\u0430\u043d\u0430 \u0425\u043c\u0435\u043b\u044c\u043d\u0438\u0446\u044c\u043a\u043e\u0433\u043e \u0432\u0443\u043b\u0438\u0446\u044f \u00b7 19 h 36 min" in labels
+        assert not any("closes" in x for x in labels)
     finally:
         ctx.close()
     ctx, page = open_app(browser, web_server, query="?event=0&case=oleshky")
@@ -345,5 +347,85 @@ def test_example_place_title_says_the_minutes_the_app_shows(browser, web_server,
         km = re.search(r"([\d.]+) km", title)
         if km:
             assert f"{km.group(1)} km" in text(page, "#card")
+    finally:
+        ctx.close()
+
+
+def test_high_ground_card_gives_metres_not_a_drive(browser, web_server):
+    import re
+    # the refuge is the home street itself, a few metres away: go up, no route
+    ctx, page = open_app(browser, web_server, query="?case=kherson&t=150000")
+    try:
+        assert page.get_attribute("body", "data-kind") == "refuge"
+        card = text(page, "#card")
+        assert text(page, "#card-headline") == "Go up."
+        assert "by car" not in card and "0.0 km" not in card and "on foot" not in card
+        assert "Way to high ground" not in text(page, "#map-legend")
+    finally:
+        ctx.close()
+    # the refuge is 200 m along the home street: the sign says how far, not how to drive
+    ctx, page = open_app(browser, web_server, query="?case=highground")
+    try:
+        card = text(page, "#card")
+        assert text(page, "#card-headline") == "Go to high ground."
+        assert "by car" not in card and "0.0 km" not in card
+        assert re.fullmatch(r"\d+ m along your street to higher ground", text(page, "#card-dist"))
+        legend = text(page, "#map-legend")
+        assert "Way to high ground" in legend and "Your route" not in legend and "Safe ground" not in legend
+    finally:
+        ctx.close()
+
+
+def test_map_labels_before_the_breach_are_one_line_and_few_on_a_narrow_map(browser, web_server):
+    ctx = browser.new_context(viewport={"width": 360, "height": 740})
+    page = ctx.new_page()
+    try:
+        page.goto(f"{web_server}/citizen/?event=0&case=oleshky")
+        page.wait_for_selector("body[data-ready='1'][data-map-ready='1']", timeout=60000)
+        labels = [x.replace("\u00a0", " ") for x in page.locator(".maplbl.road").all_text_contents()]
+        assert 1 <= len(labels) <= 2
+        assert "Річна вулиця · 10 h 14 min" in labels  # the card says it closes first at 10 h 14 min
+        assert not any("closes" in x.lower() for x in labels)
+    finally:
+        ctx.close()
+
+
+def test_steps_mark_only_the_step_with_the_first_road_to_close(browser, web_server):
+    ctx, page = open_app(browser, web_server, query="?event=0&case=kherson")
+    try:
+        page.click("#btn-steps")
+        steps = page.locator("#steps li b").all_text_contents()
+        assert all(a != b for a, b in zip(steps, steps[1:]))
+        assert page.locator("#steps li.first").all_text_contents() == ["Острівське шосе"]
+    finally:
+        ctx.close()
+
+
+def test_places_sheet_before_lists_time_to_leave_and_after_names_the_pick_moment(browser, web_server):
+    ctx, page = open_app(browser, web_server, query="?event=0")
+    try:
+        page.click("#btn-places")
+        rows = {page.get_attribute(f"#case-list .case >> nth={i}", "data-case"): t.replace("\u00a0", " ")
+                for i, t in enumerate(page.locator("#case-list .case span").all_text_contents())}
+        assert rows["oleshky"] == "9 h 58 min to leave if the dam fails"  # the same as the card
+        assert rows["safe"] == "Does not flood" and rows["dry"] == "Does not flood"
+        assert text(page, "#btn-pick") == "Pick a point on the map"
+        page.click("#btn-after")
+        page.evaluate("() => { const r = document.querySelector('#time-range'); r.value = 7200; r.dispatchEvent(new Event('input')); }")
+        assert text(page, "#btn-pick") == "Pick a point at T+2:00"
+    finally:
+        ctx.close()
+
+
+def test_band_clock_names_the_day_after_the_day_of_the_breach(browser, web_server):
+    ctx, page = open_app(browser, web_server, query="?case=hola")  # 07 Jun 03:18
+    try:
+        assert text(page, "#band-clock") == "07 Jun 03:18"
+        assert text(page, "#card-headline").startswith("Leave by 07 Jun ")
+    finally:
+        ctx.close()
+    ctx, page = open_app(browser, web_server)
+    try:
+        assert text(page, "#band-clock") == "12:25"
     finally:
         ctx.close()

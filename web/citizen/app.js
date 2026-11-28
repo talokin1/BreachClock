@@ -99,6 +99,11 @@
     return `<p class="timer" id="card-left"><b>${p.m}</b><i>min</i></p>`;
   }
   const dur = BC.fmtDuration;
+  // Clock time of a moment, with the day once the replay is past the day of the breach.
+  function stamp(s) {
+    const plan = state.plan;
+    return plan.day(s) !== plan.day(0) ? plan.dayClock(s) : plan.clock(s);
+  }
 
   // ---------- model for the current moment ----------
   function current() {
@@ -137,7 +142,7 @@
         `<p class="by" id="card-headline">Leave now, it is the last chance</p>` + signHTML(c) + warn;
     }
     return `<p class="label">Time left to leave${state.profile === "walk" ? " on foot" : ""}</p>` + timerHTML(c.deadline - c.t) +
-      `<p class="by" id="card-headline">Leave by ${esc(c.at(c.deadline))}</p>` + rangeHTML(c) + signHTML(c) + warn;
+      `<p class="by" id="card-headline">Leave by ${esc(stamp(c.deadline))}</p>` + rangeHTML(c) + signHTML(c) + warn;
   }
 
   function leaveCalm(c) {
@@ -178,10 +183,37 @@
   const TODO = `<ol class="todo"><li>Take your phone, water and warm clothes.</li>` +
     `<li>Do not try to drive or walk through water.</li><li>If you are trapped, call 112.</li></ol>`;
 
+  // Distance along the route from the plan, in whole metres below 1 km.
+  function distText(m) {
+    return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
+  }
+  // The refuge is reached on whatever is left of the roads: no "by car" next to "do not drive
+  // through water", only how far the higher ground is.
+  function refugeSign(c) {
+    const title = c.destination || "High ground";
+    const names = c.names.filter((n) => n !== title);
+    const via = names.slice(0, 3).join(", ") + (names.length > 3 ? " and on" : "");
+    // the higher ground can be further along the home street itself
+    const along = c.destination && c.destination === c.street ? " along your street" : "";
+    return `<div class="sign dark">${ICON.arrow}<div>` +
+      `<h2 id="card-dest">${esc(title)}</h2>` +
+      (via ? `<p id="card-via">${esc(via)}</p>` : "") +
+      `<p id="card-dist">${esc(distText(c.lengthM))}${along} to higher ground</p></div></div>`;
+  }
+  // The higher ground the roads reach is only a few metres away: going up is the advice, and
+  // the map shows no route.
+  function refugeHere(c) {
+    return c.kind === "refuge" && c.lengthM < 50;
+  }
   function refugeCard(c) {
+    if (refugeHere(c)) {
+      return `<div class="headrow"><div class="pict">${ICON.stairs}</div><h1 class="head" id="card-headline">Go up.</h1></div>` +
+        `<p class="say">You are on the highest ground the roads reach: stay on the upper floors and wait for rescue.</p>` +
+        waterRow(c) + TODO;
+    }
     return `<h1 class="head small" id="card-headline">Go to high ground.</h1>` +
       `<p class="say">Every road out of the flood is closed. This is the driest ground the roads still reach.</p>` +
-      signHTML(c, null, true) + waterRow(c) + TODO;
+      refugeSign(c) + waterRow(c) + TODO;
   }
   function goUpCard(c) {
     const stay = c.kind === "stay";
@@ -227,12 +259,13 @@
       : c.kind === "safe" ? "You are in a safe zone"
       : c.kind === "dry" ? "Water does not reach your street"
       : stuck || c.kind === "refuge" ? (c.live ? "No safe road left" : "No safe road from here")
+      // the band clock beside it carries the day, so the deadline names it only when it differs
       : leaveBy ? `Dam failure. Leave by ${c.at(c.deadline)}`
       : c.live ? "Dam failure. Leave now." : "";
     band.hidden = !bandText;
     band.dataset.tone = c.kind === "safe" ? "safe" : c.kind === "dry" ? "soon" : "act";
     $("band-text").textContent = bandText;
-    $("band-clock").textContent = c.live ? state.plan.clock(c.t) : "";
+    $("band-clock").textContent = c.live ? stamp(c.t) : "";
 
     $("card").innerHTML = state.picking
       ? `<h1 class="head small" id="card-headline">Tap your street on the map</h1>` +
@@ -264,7 +297,7 @@
     steps.hidden = !(state.steps && routed && !c.live && !state.picking);
     if (!steps.hidden) {
       steps.innerHTML = `<h3>From ${esc(c.street || "home")} to ${esc(c.destination || "safe ground")}</h3><ol>` +
-        c.names.map((name) => `<li class="${c.bottleneck && c.bottleneck.name === name ? "first" : ""}"><b>${esc(name)}</b></li>`).join("") +
+        routeSteps(c).map((s) => `<li class="${s.first ? "first" : ""}"><b>${esc(s.name || "Unnamed road")}</b></li>`).join("") +
         `</ol>`;
     }
 
@@ -273,18 +306,43 @@
     updateMap(c);
   }
 
+  // The streets of the route in order, one step per stretch of the same street. "closes first"
+  // goes to the step that holds the bottleneck edge itself, not to every step with its name.
+  // A stretch without a name is a step only when it holds the bottleneck.
+  function routeSteps(c) {
+    const plan = state.plan, raw = [];
+    for (const ed of c.edges) {
+      const name = plan.streets[plan.e.street[ed]] || "";
+      const first = Boolean(c.bottleneck && c.bottleneck.edge === ed);
+      const last = raw[raw.length - 1];
+      if (last && last.name === name) last.first = last.first || first;
+      else raw.push({ name, first });
+    }
+    const steps = [];
+    for (const s of raw) {
+      if (!s.name && !s.first) continue;
+      const last = steps[steps.length - 1];
+      if (last && s.name && last.name === s.name) last.first = last.first || s.first;
+      else steps.push({ ...s });
+    }
+    return steps;
+  }
+
   // One line under the map, only for what the map shows right now. Colours are the map's tokens.
   function legend(c) {
     const box = $("map-legend");
     const chip = (cls, text) => `<span><i class="${cls}"></i>${text}</span>`;
     if (c.kind === "outside") { box.innerHTML = ""; return; }
-    const route = c.coords.length > 1 && !state.picking;
-    let html = route ? chip("ln route", "Your route") : "";
+    const route = c.coords.length > 1 && !state.picking && !refugeHere(c);
+    const refuge =Boolean(c.target && !c.target.out);
+    // no way out of the flood: no safe ground to point at
+    const noWayOut = refuge || c.kind === "refuge" || c.kind === "nowhere" || c.kind === "stay";
+    let html = !route ? "" : refuge ? chip("ln refuge", "Way to high ground") : chip("ln route", "Your route");
     if (!c.live) {
       html += chip("ln later", "Will be cut by the flood") + chip("ln never", "Does not flood");
     } else {
       html += chip("ln closed", "Road closed") + chip("ln soon", "Closes soon") + chip("ln later", "Closes later") +
-        chip("sw water", "Flooded") + chip("sw safe", "Safe ground");
+        chip("sw water", "Flooded") + (noWayOut ? "" : chip("sw safe", "Safe ground"));
     }
     box.innerHTML = html;
   }
@@ -322,14 +380,36 @@
     return d;
   }
 
-  // A label for a road of the route: its name and when it closes, from the plan.
+  // A label for a road of the route: its name and when it closes, from the plan. Before the
+  // breach one line, "<street> · <time after the breach>" (the legend says what the time is);
+  // during the event the name and the clock time it closes. A road with no name gets a label
+  // only when it is the first to close. Anchored on the middle of its own edge.
   function roadLabel(c, ed, t, strong) {
     const plan = state.plan, e = plan.e, n = plan.n;
-    const name = plan.streets[e.street[ed]] || (strong ? "Closes first" : "");
+    const name = plan.streets[e.street[ed]] || "";
+    if (!name && !strong) return null;
     const d = el("maplbl road" + (strong ? " strong" : ""));
-    if (name) d.appendChild(el("", name));
-    d.appendChild(el("when", c.live ? `closes ${c.at(t)}` : `closes ${dur(t)} after the breach`));
+    const when = c.live ? c.at(t) : dur(t);
+    if (!name) d.appendChild(el("", `First to close: ${when}`));
+    else if (!c.live) d.appendChild(el("", `${name} · ${when}`));
+    else { d.appendChild(el("", name)); d.appendChild(el("when", `closes ${when}`)); }
     return { lonlat: [(n.lon[e.u[ed]] + n.lon[e.v[ed]]) / 2, (n.lat[e.u[ed]] + n.lat[e.v[ed]]) / 2], node: d };
+  }
+
+  // Screen boxes along the route line, so that labels keep off it. Points every ~14 px of the
+  // drawn line, each a 16 x 16 px box.
+  function routeBoxes(coords) {
+    const map = state.map, box = map.getContainer().getBoundingClientRect(), out = [];
+    const pts = coords.map((p) => map.project(p));
+    const add = (x, y) => out.push({ left: box.left + x - 8, top: box.top + y - 8, right: box.left + x + 8, bottom: box.top + y + 8 });
+    for (let k = 0; k < pts.length; k++) {
+      if (k === 0) { add(pts[0].x, pts[0].y); continue; }
+      const a = pts[k - 1], b = pts[k];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const steps = Math.ceil(len / 14);
+      for (let s = 1; s <= steps; s++) add(a.x + ((b.x - a.x) * s) / steps, a.y + ((b.y - a.y) * s) / steps);
+    }
+    return out;
   }
 
   // The roads of the route that the flood will cut, earliest first, one per street.
@@ -348,7 +428,7 @@
     const map = state.map;
     if (!map || !state.layers) return;
     const outside = state.outside;
-    const showRoute = c.coords.length > 1 && !state.picking && !outside;
+    const showRoute = c.coords.length > 1 && !state.picking && !outside && !refugeHere(c);
     state.layers.setTime(c.t);
     state.layers.setRoute(showRoute ? c.coords : [], c.target && c.target.out);
 
@@ -357,7 +437,7 @@
       state.fitKey = fitKey;
       map.resize();
       if (outside) {
-        map.fitBounds(state.plan.bounds(), { padding: 12, animate: false });
+        map.fitBounds(state.plan.bounds(), { padding: 24, animate: false });
       } else if (state.picking) {
         map.easeTo({ center: c.lonlat, zoom: 12.5, duration: 0 });
       } else if (showRoute) {
@@ -372,28 +452,36 @@
     for (const m of state.markers) m.remove();
     state.markers = [];
     state.boxes = [];
-    if (!outside) {
+    const beside = [["top", [0, 12]], ["bottom", [0, -12]], ["left", [12, 0]], ["right", [-12, 0]]];
+    if (outside) {
+      // the tapped point, outside the plan; it stays on this device like the home
+      if (state.home) placeLabel([state.home.lon, state.home.lat], el("mk tap"), [["center", [0, 0]]], true);
+    } else {
       placeLabel(c.lonlat, el("mk sq home-dot"), [["center", [0, 0]]], true);
-      placeLabel(c.lonlat, el("maplbl strong", c.live ? "You" : "Home"), [["top", [0, 12]]], true);
     }
+    const end = showRoute ? c.coords[c.coords.length - 1] : null;
     if (showRoute) {
-      const end = c.coords[c.coords.length - 1];
       placeLabel(end, el("mk dest" + (c.target.out ? "" : " refuge")), [["center", [0, 0]]], true);
+      // labels keep off the route line
+      state.boxes.push(...routeBoxes(c.coords));
+    }
+    if (!outside) placeLabel(c.lonlat, el("maplbl strong", c.live ? "You" : "Home"), beside, true);
+    if (showRoute) {
       // road labels where there is room: the first road to close always, before the name of the
-      // destination (the sign above already names it); the others only where they fit
+      // destination (the sign above already names it); the others only where they fit, and at
+      // most two on a narrow map
       const around = [["bottom", [0, -8]], ["top", [0, 8]], ["left", [12, 0]], ["right", [-12, 0]],
         ["bottom-left", [6, -6]], ["bottom-right", [-6, -6]], ["top-left", [6, 6]], ["top-right", [-6, 6]]];
       const roads = c.bottleneck && (!c.live || c.bottleneck.t > c.t) ? closingRoads(c) : [];
       const first = roads.findIndex((r) => r.ed === c.bottleneck.edge);
       if (first > 0) roads.unshift(roads.splice(first, 1)[0]);
-      roads.slice(0, c.live ? 1 : 4).forEach((r, i) => {
-        const lbl = roadLabel(c, r.ed, r.t, i === 0);
+      const most = c.live ? 1 : map.getContainer().clientWidth < 400 ? 2 : 4;
+      const labels = roads.map((r, i) => roadLabel(c, r.ed, r.t, i === 0)).filter(Boolean).slice(0, most);
+      labels.forEach((lbl, i) => {
         placeLabel(lbl.lonlat, lbl.node, around, i === 0);
-        if (i === 0) placeLabel(end, el("maplbl", c.destination || (c.target.out ? "Safe ground" : "High ground")),
-          [["top", [0, 12]], ["bottom", [0, -12]], ["left", [12, 0]], ["right", [-12, 0]]], false);
+        if (i === 0) placeLabel(end, el("maplbl", c.destination || (c.target.out ? "Safe ground" : "High ground")), beside, false);
       });
-      if (!roads.length) placeLabel(end, el("maplbl", c.destination || (c.target.out ? "Safe ground" : "High ground")),
-        [["top", [0, 12]], ["bottom", [0, -12]], ["left", [12, 0]], ["right", [-12, 0]]], true);
+      if (!labels.length) placeLabel(end, el("maplbl", c.destination || (c.target.out ? "Safe ground" : "High ground")), beside, true);
     }
     updatePosition();
   }
@@ -521,13 +609,33 @@
     $("btn-after").classList.toggle("on", !before);
     $("time-box").hidden = before;
     $("btn-time").hidden = before;
+    pickText();
     const plan = state.plan;
     const shown = CASE && new URLSearchParams(location.search).get("case") === CASE.id ? CASE : null;
     const same = (a, b) => a && b && a.lat === b.lat && a.lon === b.lon;
-    // before the breach a place has no moment yet: one row per place, named by its street
+    // before the breach a place has no moment yet: one row per place, named by its street, with
+    // its time to leave from the plan
     const list = before ? CASES.filter((c, i) => CASES.findIndex((d) => same(c, d)) === i) : CASES;
     $("case-list").innerHTML = list.map((c) => `<button type="button" class="case${(before ? same(shown, c) : shown === c) ? " on" : ""}" data-case="${esc(c.id)}">` +
-      (before ? `<b>${esc(c.place)}</b>` : `<b>${esc(c.title)}</b><span>${esc(c.place)}, ${esc(plan.dayClock(c.t))}</span>`) + `</button>`).join("");
+      (before ? `<b>${esc(c.place)}</b><span>${esc(beforeLine(c))}</span>`
+        : `<b>${esc(c.title)}</b><span>${esc(c.place)}, ${esc(plan.dayClock(c.t))}</span>`) + `</button>`).join("");
+  }
+  // The second line of a place before the breach, from the plan at the moment of the breach.
+  const beforeLines = {};
+  function beforeLine(place) {
+    const key = `${state.profile}|${place.lat},${place.lon}`;
+    if (beforeLines[key] === undefined) {
+      const plan = state.plan;
+      const a = plan.answer(plan.nearest(place.lat, place.lon).index, 0);
+      beforeLines[key] = a.kind === "safe" || a.kind === "dry" ? "Does not flood"
+        : a.deadline !== null && a.deadline > 0 ? `${dur(a.deadline)} to leave if the dam fails`
+        : "No road out if the dam fails";
+    }
+    return beforeLines[key];
+  }
+  function pickText() {
+    $("btn-pick").textContent = state.sheetBefore ? "Pick a point on the map"
+      : `Pick a point at ${BC.fmtT(Number($("time-range").value))}`;
   }
   // The app itself switches between before and after without loading again (for a picked point).
   function useMoment(before) {
@@ -551,7 +659,10 @@
     const range = $("time-range");
     range.max = String(Math.min(plan.span, 60 * 3600));
     range.value = String(Math.min(now, Number(range.max)));
-    const label = () => { $("time-label").textContent = `${BC.fmtT(Number(range.value))}, ${plan.dayClock(Number(range.value))}`; };
+    const label = () => {
+      $("time-label").textContent = `${BC.fmtT(Number(range.value))}, ${plan.dayClock(Number(range.value))}`;
+      pickText();
+    };
     range.oninput = label;
     label();
     setSheetMoment(!state.clock);

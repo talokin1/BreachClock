@@ -293,18 +293,27 @@ dl.kv dd { margin: 0; }
 .axis span:last-child { transform: translateX(-50%); }
 td.num, th.num { white-space: nowrap; }
 .sw.safe { background: color-mix(in srgb, var(--way-ink) 14%, var(--map-land)); }
-#cases { max-width: 190px; font-weight: 600; font-size: 13px; }
+#cases { max-width: 270px; font-weight: 600; font-size: 13px; }
 
 /* ---------- roads by closing time, map marks, legend ---------- */
 .ln.later { border-color: var(--road-later); }
 .ln.never { border-color: var(--road-never); }
 .sw.water-fresh { background: var(--water-ink); }
 .ol { width: 16px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); }
+.ol.main { border-width: 1.5px; border-style: dashed; background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .ol.evac { border-color: var(--soon); border-width: 2.5px; }
-.lg-alert, .lg-evac { display: none !important; }
+.lg-alert, .lg-evac, .lg-zone { display: none !important; }
 body[data-alert-area="main"] .lg-alert,
 body[data-alert-area="evac"] .lg-alert,
-body[data-alert-area="evac"] .lg-evac { display: inline-flex !important; }
+body[data-alert-area="evac"] .lg-evac,
+body[data-zones="1"] .lg-zone { display: inline-flex !important; }
+/* zone fills as on the map, edged in the colour of the Zones table chips */
+.sw.zone-a { background: color-mix(in srgb, var(--act-ink) 12%, var(--map-land)); border: 1.5px solid var(--act-ink); }
+.sw.zone-c { background: color-mix(in srgb, var(--soon) 14%, var(--map-land)); border: 1.5px solid var(--soon); }
+/* map labels: a light halo, so they read over roads and the route */
+.maplbl:not(.water) { text-shadow: 0 0 2px var(--route-casing), 0 0 2px var(--route-casing), 0 0 3px var(--route-casing), 0 0 4px var(--route-casing), 0 0 5px var(--route-casing); }
+#case-title { margin-bottom: 4px; }
+#street-cut { margin-top: 6px; }
 /* high ground: a diamond, rotated inside the marker element */
 .hgw { width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; cursor: default; }
 .hg { width: 9px; height: 9px; background: var(--ink); border: 1.5px solid var(--route-casing); transform: rotate(45deg); box-sizing: content-box; }
@@ -321,3 +330,6 @@ body[data-alert-area="evac"] .lg-evac { display: inline-flex !important; }
   .top { gap: 16px; }
   #tcaption { display: none; }
 }
+/* long column names wrap instead of squeezing the names */
+th.wrap { white-space: normal; min-width: 8.5em; max-width: 10em; vertical-align: bottom; line-height: 1.25; }
+th { vertical-align: bottom; }

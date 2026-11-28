@@ -29,6 +29,13 @@
   const ROAD_WIDTH = ["interpolate", ["linear"], ["zoom"], 9, 1.0, 11, 1.4, 12, 1.6, 15, 3];
   const LABEL_CLEAR_PX = 60;  // town labels hide this close to the selected point
   const LABEL_MAX_ZOOM = 12.5; // and above this zoom
+  const BNECK_CLEAR_PX = 40;  // the "closes" label hides this close to the selected point or the report pin
+  const BNECK_MERGE_PX = 60;  // on the same street this close, one label says both
+  const SEL_LABEL_BELOW = [0, 14], SEL_LABEL_ABOVE = [0, -32]; // offsets of the street name (anchor top)
+  const PIN_CLEAR_PX = 19;    // the report pin (33 px tall) clears a name above the point from this far below
+  const ZONES_MAX_ZOOM = 12;  // zone fills only on the overview (they are coarse cells)
+  const EVAC_LABEL_MIN_ZOOM = 11;
+  const TIME_COALESCE_MS = 150; // a burst of time jumps restyles the road network once
 
   BC.initTheme();
   const params = new URLSearchParams(location.search);
@@ -48,18 +55,31 @@
     town: null,           // town whose alert is shown
     approved: {},         // "town|type" -> second of approval
     reportDone: false,
+    reportT: null,        // second the operator confirmed the report
+    caseId: null,         // example place on show, until another point is picked
     log: [],
     playing: null,
     map: null, layers: null, markers: [], pin: null,
+    routeSentKey: "", routeDrawnKey: "", routeMarks: null,
   };
 
   // ---------- helpers ----------
   const isEvent = () => state.mode === "live" || state.mode === "drill";
+  const exercise = () => (state.mode === "drill" ? " (EXERCISE)" : "");
   const at = (s) => (s === null || s === undefined ? "none" : state.plan.dayClock(s) || BC.fmtT(s));
   const hours = (h) => (h === null || h === undefined ? null : h * 3600);
+  const caseT = (c) => Math.round(c.t / 300) * 300;
+  // operator actions; kind 1 sorts after "received" lines (kind 0) of the same second
+  function logAt(t, text) { state.log.push({ t, text: `${OPERATOR} ${text}`, kind: 1 }); }
   function addLog(text) {
-    state.log.push({ t: state.t, text: `${OPERATOR} ${text}` });
+    logAt(state.t, text);
     renderPanel();
+  }
+  const approvalText = (m) => `approved the ${m.message_type.toLowerCase()} for ${m.town}${exercise()}`;
+  function approve(m) {
+    if (!m) return;
+    state.approved[`${m.town}|${m.message_type}`] = state.t;
+    addLog(approvalText(m));
   }
   function secondsOf(utc) {
     return (Date.parse(utc.replace(" ", "T") + (utc.endsWith("Z") ? "" : "Z")) - state.plan.breach.getTime()) / 1000;
@@ -83,6 +103,81 @@
     const e = state.report.field_report.edge_lonlat;
     return [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2];
   };
+  // The pin stands at the end of the reported road farther from the street it serves, so the
+  // closed piece stays visible next to it.
+  const reportPinAt = () => {
+    const e = state.report.field_report.edge_lonlat, s = state.report.start_lonlat || reportMid();
+    const d = (p) => Math.hypot(p[0] - s[0], p[1] - s[1]);
+    return d(e[0]) >= d(e[1]) ? e[0] : e[1];
+  };
+
+  // ---------- map timing ----------
+  // The roads restyle (the whole network goes to the GeoJSON worker again) waits a moment, so a
+  // burst of time jumps (Play, demo steps, an example place) restyles once, after the small
+  // route update has gone out.
+  let timeTimer = 0;
+  function flushTime() {
+    clearTimeout(timeTimer);
+    timeTimer = 0;
+    if (state.layers) state.layers.setTime(state.t, SOON_S);
+  }
+  function scheduleTime() {
+    if (!timeTimer) timeTimer = setTimeout(flushTime, TIME_COALESCE_MS);
+  }
+  // the closed-roads filter on the map is the one for the moment on the clock (plan.js restyles
+  // per 5-minute step: ["all", [">=", c, 0], ["<=", c, t]])
+  function roadsAreForNow() {
+    const f = state.map.getFilter("roads-closed");
+    const t = f && f[2] && f[2][2];
+    return typeof t === "number" && Math.floor(t / 300) === Math.floor(state.t / 300);
+  }
+  // Resolves when the map has drawn what the state says (or after maxMs on a map that does not draw).
+  function mapSettled(maxMs = 8000) {
+    const map = state.map;
+    if (!map || !state.layers) return Promise.resolve();
+    flushTime();
+    const t0 = performance.now();
+    let calm = 0;
+    return new Promise((resolve) => {
+      (function check() {
+        // two calm checks in a row: a restyle waiting for "idle" in plan.js has had its turn
+        calm = map.loaded() && !timeTimer && roadsAreForNow() ? calm + 1 : 0;
+        if (calm >= 2 || performance.now() - t0 > maxMs) return resolve();
+        setTimeout(check, 100);
+      })();
+    });
+  }
+  // A big jump back in time: the red "Closed" roads of the later moment fade out (a paint change,
+  // no new tiles) until the roads of the new moment are drawn, so they never show at the wrong time.
+  const BACK_JUMP_S = 3600;
+  function muteStaleClosures(from, to) {
+    if (!state.layers || to > from - BACK_JUMP_S || state.closedMuted) return;
+    state.closedMuted = true;
+    state.map.setPaintProperty("roads-closed", "line-opacity", 0);
+    // after the caller has drawn (the route goes out before the roads)
+    Promise.resolve().then(() => mapSettled()).then(() => {
+      state.closedMuted = false;
+      state.map.setPaintProperty("roads-closed", "line-opacity", 1);
+    });
+  }
+  let mapReadyResolve;
+  const mapReady = new Promise((r) => { mapReadyResolve = r; });
+  const routeKeyOf = (coords, out) => (coords && coords.length > 1
+    ? `${out ? 1 : 0}|${coords.length}|${coords[0]}|${coords[coords.length - 1]}|${coords[coords.length >> 1]}` : "");
+  // the route end and the "closes" label appear only once the route line is on the map
+  function routeDrawn() {
+    if (state.routeDrawnKey === state.routeSentKey) return;
+    state.routeDrawnKey = state.routeSentKey;
+    declutterLabels();
+  }
+  function blockedGeoJSON() {
+    const n = state.plan.n, e = state.plan.e, features = [];
+    for (const ed of state.plan.blocked.keys()) {
+      features.push({ type: "Feature", properties: {},
+        geometry: { type: "LineString", coordinates: [[n.lon[e.u[ed]], n.lat[e.u[ed]]], [n.lon[e.v[ed]], n.lat[e.v[ed]]]] } });
+    }
+    return { type: "FeatureCollection", features };
+  }
 
   // ---------- map ----------
   function initMap() {
@@ -110,29 +205,40 @@
       state.layers = BC.addPlanLayers(map, plan);
       for (const id of ["roads", "roads-closed"]) map.setPaintProperty(id, "line-width", ROAD_WIDTH);
       map.addSource("zones", { type: "geojson", data: state.zones });
-      // Zones A and C as light fills; the cut-off zones only as an outline when zoomed in.
+      // Zones A and C as light fills, only on the overview: the zones are coarse cells, which at
+      // street zoom read as blocks. The cut-off zones B are in the table, not on the map.
       for (const [id, colour, filter] of [
         ["zones-a", v("--act-ink"), ["==", ["get", "zone_class"], "A"]],
         ["zones-c", v("--soon"), ["==", ["get", "zone_class"], "C"]]]) {
-        map.addLayer({ id, type: "fill", source: "zones", filter, layout: { visibility: "none" },
+        map.addLayer({ id, type: "fill", source: "zones", filter, maxzoom: ZONES_MAX_ZOOM, layout: { visibility: "none" },
           paint: { "fill-color": colour, "fill-opacity": 0.1, "fill-antialias": false } }, "roads");
       }
-      map.addLayer({ id: "zones-b", type: "line", source: "zones", minzoom: 12, layout: { visibility: "none" },
-        filter: ["in", ["get", "zone_class"], ["literal", ["B", "B1", "B2"]]],
-        paint: { "line-color": v("--ink"), "line-width": 1.2 } }, "roads");
       map.addSource("ellipses", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      // alert area: plain ink outline (red dashes mean a closed road)
+      // alert area: a faint wash and a thin ink dash, unlike any road (red dashes mean a closed road)
+      map.addLayer({ id: "ellipse-main-fill", type: "fill", source: "ellipses", filter: ["==", ["get", "kind"], "main"],
+        paint: { "fill-color": v("--ink"), "fill-opacity": 0.06 } }, "roads");
       map.addLayer({ id: "ellipse-main", type: "line", source: "ellipses", filter: ["==", ["get", "kind"], "main"],
-        paint: { "line-color": v("--ink"), "line-width": 2 } });
+        paint: { "line-color": v("--ink"), "line-width": 1.5, "line-dasharray": [4, 3] } });
       // evacuation point area: the CAMF text says "the area plotted in yellow"
       map.addLayer({ id: "ellipse-evac", type: "line", source: "ellipses", filter: ["==", ["get", "kind"], "evac"],
         paint: { "line-color": v("--soon"), "line-width": 2.5 } });
+      // the road a confirmed field report closed: thick red under the route
+      map.addSource("blocked", { type: "geojson", data: blockedGeoJSON() });
+      map.addLayer({ id: "blocked", type: "line", source: "blocked", layout: { "line-cap": "butt" },
+        paint: { "line-color": v("--act-ink"), "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3, 14, 6, 16, 9] } }, "route-casing");
       // on the overview a click also flies in, so the card and the route are readable
       map.on("click", (ev) => selectPoint(ev.lngLat.lat, ev.lngLat.lng, map.getZoom() < 12));
       map.on("move", declutterLabels);
+      map.on("sourcedata", (e) => { if (e.sourceId === "route" && e.isSourceLoaded) routeDrawn(); });
+      map.on("idle", routeDrawn);
       map.getCanvas().style.cursor = "crosshair";
-      document.body.dataset.mapReady = "1";
       updateMap();
+      flushTime(); // the first roads now, not after the coalescing delay
+      // ready once the roads have been drawn for this moment, so a first look shows real roads
+      mapSettled().then(() => {
+        document.body.dataset.mapReady = "1";
+        mapReadyResolve();
+      });
     });
   }
 
@@ -155,18 +261,23 @@
     const map = state.map;
     if (!map || !state.layers) return;
     const plan = state.plan;
-    // roads by closing time (closed, closes soon, closes later, never floods): shared layer, plan.js
-    state.layers.setTime(state.t, SOON_S);
+    // The route first: it is small and reaches the GeoJSON worker before the network restyle.
     const c = card();
-    state.layers.setRoute(c ? c.coords : [], c && c.target && c.target.out);
+    const coords = c ? c.coords : [], out = c && c.target && c.target.out;
+    const rk = routeKeyOf(coords, out);
+    if (rk !== state.routeSentKey) state.routeSentKey = rk; // its marks wait until the line is drawn
+    state.layers.setRoute(coords, out);
+    // roads by closing time (closed, closes soon, closes later, never floods): shared layer, plan.js
+    scheduleTime();
     const showZones = isEvent() && state.confirmed !== null;
-    for (const id of ["zones-a", "zones-b", "zones-c"]) map.setLayoutProperty(id, "visibility", showZones ? "visible" : "none");
+    state.showZones = showZones;
+    for (const id of ["zones-a", "zones-c"]) map.setLayoutProperty(id, "visibility", showZones ? "visible" : "none");
 
     // alert area of the chosen town
     const feats = [];
     const msg = showZones && state.town ? messageFor(state.town) : null;
     if (msg) {
-      feats.push({ type: "Feature", properties: { kind: "main" }, geometry: { type: "LineString", coordinates: BC.ellipse(msg.decoded.main_ellipse) } });
+      feats.push({ type: "Feature", properties: { kind: "main" }, geometry: { type: "Polygon", coordinates: [BC.ellipse(msg.decoded.main_ellipse)] } });
       if (msg.decoded.secondary_ellipse_evacuation) {
         feats.push({ type: "Feature", properties: { kind: "evac" }, geometry: { type: "LineString", coordinates: BC.ellipse(msg.decoded.secondary_ellipse_evacuation) } });
       }
@@ -188,20 +299,31 @@
       town([m.decoded.main_ellipse.centre_lon, m.decoded.main_ellipse.centre_lat], el("maplbl place", name));
     }
     for (const f of state.islands.features) addMarker(f.geometry.coordinates, diamond(`High ground, ${f.properties.area_ha} ha`));
+    state.evacLabel = null;
     if (msg && msg.decoded.secondary_ellipse_evacuation) {
       const e2 = msg.decoded.secondary_ellipse_evacuation;
-      addMarker([e2.centre_lon, e2.centre_lat], el("maplbl zone", "Evacuation point area"), "center");
+      state.evacLabel = el("maplbl zone", "Evacuation point area");
+      addMarker([e2.centre_lon, e2.centre_lat], state.evacLabel, "center");
     }
+    state.routeMarks = null;
     if (c) {
+      const name = streetLabel(c.street) || "Selected point";
+      const marks = state.routeMarks = { sel: { node: el("maplbl strong", name), text: name, merged: null }, end: null, bneck: null };
       addMarker(c.lonlat, el("nd sel"));
-      addMarker(c.lonlat, el("maplbl strong", streetLabel(c.street) || "Selected point"), "top", [0, 14]);
+      addMarker(c.lonlat, marks.sel.node, "top", SEL_LABEL_BELOW);
+      marks.sel.marker = state.markers[state.markers.length - 1];
+      marks.sel.above = false;
       if (c.coords.length > 1) {
         const end = c.coords[c.coords.length - 1];
-        addMarker(end, c.target.out ? el("nd safe") : diamond("Highest ground in reach", true));
+        marks.end = c.target.out ? el("nd safe") : diamond("Highest ground in reach", true);
+        addMarker(end, marks.end);
         if (c.bottleneck && c.bottleneck.t > state.t) {
           const e = plan.e, n = plan.n, ed = c.bottleneck.edge;
-          addMarker([(n.lon[e.u[ed]] + n.lon[e.v[ed]]) / 2, (n.lat[e.u[ed]] + n.lat[e.v[ed]]) / 2],
-            el("maplbl strong", `${c.bottleneck.name || "Closes first"}, closes ${at(c.bottleneck.t)}`), "bottom", [0, -8]);
+          const lonlat = [(n.lon[e.u[ed]] + n.lon[e.v[ed]]) / 2, (n.lat[e.u[ed]] + n.lat[e.v[ed]]) / 2];
+          const node = el("maplbl strong", `${streetLabel(c.bottleneck.name) || "Closes first"}, closes ${at(c.bottleneck.t)}`);
+          marks.bneck = { lonlat, node, same: !!c.bottleneck.name && c.bottleneck.name === c.street };
+          if (marks.bneck.same) marks.sel.merged = `${name}, road out closes ${at(c.bottleneck.t)}`;
+          addMarker(lonlat, node, "bottom", [0, -8]);
         }
       }
     }
@@ -218,31 +340,58 @@
     return outer;
   }
 
-  // Town names step aside when zoomed in or next to the selected point.
+  // Town names step aside when zoomed in or next to the selected point. The marks of the route
+  // wait for the route line, and the "closes" label gives way to the point and the report pin.
   function declutterLabels() {
     const map = state.map;
     if (!map || !state.labels) return;
+    const zoom = map.getZoom();
     const c = state.selected >= 0 ? [state.plan.n.lon[state.selected], state.plan.n.lat[state.selected]] : null;
-    const far = map.getZoom() > LABEL_MAX_ZOOM;
+    const far = zoom > LABEL_MAX_ZOOM;
     const sel = c && map.project(c);
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
     for (const l of state.labels) {
       let hide = far;
-      if (!hide && sel) {
-        const p = map.project(l.lonlat);
-        hide = Math.hypot(p.x - sel.x, p.y - sel.y) < LABEL_CLEAR_PX;
-      }
+      if (!hide && sel) hide = dist(map.project(l.lonlat), sel) < LABEL_CLEAR_PX;
       l.node.style.visibility = hide ? "hidden" : "";
     }
+    if (state.evacLabel) state.evacLabel.style.visibility = zoom >= EVAC_LABEL_MIN_ZOOM ? "" : "hidden";
+    const rm = state.routeMarks;
+    if (rm) {
+      const drawn = state.routeDrawnKey === state.routeSentKey;
+      if (rm.end) rm.end.style.visibility = drawn ? "" : "hidden";
+      let showB = drawn && !!rm.bneck, merged = false;
+      if (rm.bneck && sel) {
+        const p = map.project(rm.bneck.lonlat), d = dist(p, sel);
+        if (rm.bneck.same && d < BNECK_MERGE_PX) { merged = drawn; showB = false; }
+        else if (d < BNECK_CLEAR_PX) showB = false;
+        if (showB && state.pin && dist(p, map.project(state.pin.getLngLat())) < BNECK_CLEAR_PX) showB = false;
+      }
+      if (rm.bneck) rm.bneck.node.style.visibility = showB ? "" : "hidden";
+      const text = merged ? rm.sel.merged : rm.sel.text;
+      if (rm.sel.node.textContent !== text) rm.sel.node.textContent = text;
+      // the street name goes above the point when the report pin and its closed road sit below it
+      let above = false;
+      if (state.pin && sel) {
+        const q = map.project(state.pin.getLngLat());
+        above = q.y - sel.y > PIN_CLEAR_PX && Math.abs(q.x - sel.x) < 160;
+      }
+      if (above !== rm.sel.above) {
+        rm.sel.above = above;
+        rm.sel.marker.setOffset(above ? SEL_LABEL_ABOVE : SEL_LABEL_BELOW);
+      }
+    }
+    const zones = state.showZones && zoom < ZONES_MAX_ZOOM ? "1" : "";
+    if (document.body.dataset.zones !== zones) document.body.dataset.zones = zones;
   }
 
   function updateReportPin() {
     const show = reportVisible();
     if (show && !state.pin) {
-      const mid = reportMid();
       const pin = el("flag high");
       pin.dataset.report = "R1";
       pin.innerHTML = "<b></b><i>R1</i>";
-      state.pin = new maplibregl.Marker({ element: pin, anchor: "bottom" }).setLngLat(mid).addTo(state.map);
+      state.pin = new maplibregl.Marker({ element: pin, anchor: "bottom" }).setLngLat(reportPinAt()).addTo(state.map);
     } else if (!show && state.pin) {
       state.pin.remove();
       state.pin = null;
@@ -317,17 +466,25 @@
       const route = `<p class="small" id="street-via">${c.target.out ? "Via" : "To high ground via"} ${esc(c.names.slice(0, 4).join(", ") || "the route on the map")}` +
         `${c.names.length > 4 ? " and on" : ""}. <span class="nw">${(c.lengthM / 1000).toFixed(1)} km, ${esc(travel)}</span> on the road.</p>`;
       const range = c.deadline !== null && c.rangeHigh !== null && c.rangeHigh > c.deadline
-        ? `${esc(BC.fmtT(c.deadline))}. Latest scenario ${esc(at(c.rangeHigh))}` : c.deadline !== null ? esc(BC.fmtT(c.deadline)) : "";
+        ? `${esc(BC.fmtT(c.deadline))}. At this point, latest scenario ${esc(at(c.rangeHigh))}` : c.deadline !== null ? esc(BC.fmtT(c.deadline)) : "";
+      // A confirmed field report can cut the route before the planned deadline. The plan's
+      // deadline stays as it is; the card says it no longer holds.
+      const cut = c.kind === "leave" && c.bottleneck && c.deadline !== null && c.bottleneck.t < c.deadline && state.plan.blocked.size > 0;
+      const cutNote = cut ? `<p class="muted small" id="street-cut">A field report closed a road on this route. ` +
+        `The new route is cut at ${esc(at(c.bottleneck.t))}. The planned deadline no longer holds.</p>` : "";
       const head = c.kind === "refuge"
         ? `<p class="leave"><b id="street-deadline" class="act">No way out</b></p><p class="muted small">The way out closed at ${esc(at(c.deadline))}.</p>`
         : c.kind === "last"
           ? `<p class="leave"><span>Leave by</span><b id="street-deadline" class="act">${esc(at(c.deadline))}</b></p><p class="muted small">Past the planned deadline. The route below still works, but barely.</p>`
-          : `<p class="leave"><span>Leave by</span><b id="street-deadline">${esc(at(c.deadline))}</b></p><p class="muted small">${range}</p>`;
+          : `<p class="leave"><span>${cut ? "Planned deadline" : "Leave by"}</span><b id="street-deadline">${esc(at(c.deadline))}</b></p><p class="muted small">${range}</p>${cutNote}`;
       const first = c.bottleneck
-        ? `<div><span>Closes first</span><b class="${c.bottleneck.t <= state.t ? "act" : ""}">${esc(c.bottleneck.name || "Unnamed road")} <span class="nw">${esc(at(c.bottleneck.t))}</span></b></div>` : "";
+        ? `<div><span>Closes first</span><b class="${c.bottleneck.t <= state.t || cut ? "act" : ""}" id="street-first">${esc(streetLabel(c.bottleneck.name) || "Unnamed road")} <span class="nw">${esc(at(c.bottleneck.t))}</span></b></div>` : "";
       body = sub + head + route + two(first, floodCell) + floodNote;
     }
-    return `<section class="sec" id="street-card" data-kind="${c.kind}"><h2 class="big">${esc(streetLabel(c.street) || "Unnamed road")}</h2>${body}</section>`;
+    const ex = state.caseId && CASES.find((x) => x.id === state.caseId);
+    // the titles describe the place by car at its own moment
+    const caseLine = ex && PROFILE === "car" && state.t === caseT(ex) ?`<p class="muted small" id="case-title">Example place: ${esc(ex.title)}</p>` : "";
+    return `<section class="sec" id="street-card" data-kind="${c.kind}">${caseLine}<h2 class="big">${esc(streetLabel(c.street) || "Unnamed road")}</h2>${body}</section>`;
   }
 
   function zonesTable() {
@@ -337,9 +494,9 @@
       rows += `<tr class="zone" data-zone="${esc(p.zone_class)}">
         <td><i class="zsq"></i><b>${esc(p.zone_class)}</b>&ensp;${esc(ZONES[p.zone_class] || cap(p.instruction_code.replace(/_/g, " ")))}</td>
         <td class="num">${n0(p.n_nodes)}</td>
-        <td class="num">${p.zone_class === "A" && p.deadline_min_s !== null ? `<b>${esc(at(p.deadline_min_s))}</b>` : "none"}</td></tr>`;
+        <td class="num">${p.zone_class === "A" && p.deadline_min_s !== null ? `<b>${esc(at(p.deadline_min_s))}</b>` : `<span class="muted">no deadline</span>`}</td></tr>`;
     }
-    return `<section class="sec"><table class="zones" id="zones"><thead><tr><th>Zones</th><th class="num">Road points</th><th class="num">Earliest deadline</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+    return `<section class="sec"><table class="zones" id="zones"><thead><tr><th>Zones</th><th class="num wrap">Road points in zone</th><th class="num">Earliest deadline</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }
 
   function streetsTable() {
@@ -352,8 +509,8 @@
         <td class="num"><b>${esc(at(r.deadline_earliest_s))}</b></td>
         <td class="num">${esc(at(r.deadline_latest_s))}</td>
       </tr>`).join("");
-    return `<section class="sec"><h2>Streets that have to leave first</h2>
-      <table id="ranking"><thead><tr><th>Street</th><th class="num">Leave by</th><th class="num">Latest scenario</th></tr></thead>
+    return `<section class="sec"><h2>Earliest deadlines by street</h2>
+      <table id="ranking"><thead><tr><th>Street</th><th class="num">Leave by</th><th class="num wrap">Latest, any point on the street</th></tr></thead>
       <tbody>${rows}</tbody></table></section>`;
   }
 
@@ -370,7 +527,8 @@
     return `<section class="sec"><h2>Towns</h2>
       <table id="towns"><thead><tr><th>Town</th><th class="num">First water</th><th class="num">10% leave by</th><th class="num">Cut off early</th></tr></thead>
       <tbody>${rows}</tbody></table>
-      <p class="muted small" style="margin-top:10px">Cut off early: flooded streets whose way out closes more than an hour before the water reaches the door.</p></section>`;
+      <p class="muted small" style="margin-top:10px">10% leave by: the time by which the first tenth of the town's streets must be on the move.</p>
+      <p class="muted small" style="margin-top:6px">Cut off early: flooded streets whose way out closes more than an hour before the water reaches the door.</p></section>`;
   }
 
   function alertSection() {
@@ -451,8 +609,9 @@
     }
     html += reportSection() + streetCard();
     const lines = state.log.slice();
-    if (reportVisible()) lines.push({ t: reportAt(), text: "report R1 received, high trust" });
-    lines.sort((a, b) => a.t - b.t);
+    if (reportVisible()) lines.push({ t: reportAt(), text: "report R1 received, high trust", kind: 0 });
+    // by time; at the same second a received report comes before what the operator did with it
+    lines.sort((a, b) => a.t - b.t || (a.kind || 0) - (b.kind || 0));
     html += `<section class="sec"><h2>Log</h2><div class="log" id="log">${lines.length
       ? lines.map((l) => `<div>${esc(at(l.t))} ${esc(l.text)}</div>`).join("")
       : `<span class="muted">No actions yet.</span>`}</div></section>`;
@@ -472,7 +631,9 @@
 
   // ---------- actions ----------
   function setT(t) {
+    const from = state.t;
     state.t = Math.max(0, Math.min(t, state.plan.span));
+    muteStaleClosures(from, state.t);
     $("slider").value = String(state.t);
     updateHeader();
     updateTicks();
@@ -480,15 +641,21 @@
     renderPanel();
   }
 
-  function selectPoint(lat, lon, fly) {
+  // Picks the road point without drawing; the caller draws once (setT or selectPoint).
+  function choose(lat, lon, fly) {
     state.selected = state.plan.nearest(lat, lon).index;
+    state.caseId = null;
+    $("cases").value = "";
     $("map-hint").hidden = true;
     if (fly && state.map) state.map.easeTo({ center: [lon, lat], zoom: Math.max(state.map.getZoom(), 13.2), duration: 600 });
+  }
+  function selectPoint(lat, lon, fly) {
+    choose(lat, lon, fly);
     updateMap();
     renderPanel();
   }
 
-  function setMode(m) {
+  function setMode(m, quiet) {
     if (!["plan", "live", "drill"].includes(m)) m = "plan";
     state.mode = m;
     document.body.dataset.mode = m;
@@ -497,29 +664,44 @@
       b.setAttribute("aria-selected", String(b.dataset.mode === m));
     }
     $("exercise-banner").hidden = m !== "drill";
+    if (state.map) state.map.resize();
+    if (quiet) return; // the caller sets the time next, which draws everything once
     updateHeader();
     updateTicks();
     updateMap();
     renderPanel();
-    if (state.map) state.map.resize();
   }
 
   function confirmBreach() {
     state.confirmed = state.t;
     state.town = state.town || towns()[0];
-    addLog(`confirmed the breach${state.mode === "drill" ? " (EXERCISE)" : ""}`);
+    addLog(`confirmed the breach${exercise()}`);
     updateMap();
+  }
+
+  // The reported road closes for everybody from the moment of the report.
+  function blockReportedRoad() {
+    const r = state.report.field_report;
+    for (const e of state.plan.edgesNear(r.edge_lonlat[0], r.edge_lonlat[1])) state.plan.blocked.set(e, reportAt());
+  }
+  // The closed road shows at once in its own small layer. The whole network (the closed pieces
+  // by the timeline rule too) goes to the worker only after the new route is on the map, or the
+  // route would wait behind it for seconds.
+  function drawBlocked() {
+    if (!state.layers) return;
+    state.map.getSource("blocked").setData(blockedGeoJSON());
+    mapSettled(6000).then(() => state.layers.setNetwork());
   }
 
   function confirmReport() {
     if (state.reportDone) return;
     const r = state.report.field_report;
     state.reportDone = true;
-    // The reported road closes for everybody from the moment of the report.
-    for (const e of state.plan.edgesNear(r.edge_lonlat[0], r.edge_lonlat[1])) state.plan.blocked.set(e, reportAt());
-    if (state.layers) state.layers.setNetwork();
-    addLog(`confirmed report R1 "${r.type}, ${r.road}", routes recomputed`);
-    showReportResult();
+    state.reportT = state.t;
+    blockReportedRoad();
+    logAt(state.t, `confirmed report R1 "${r.type}, ${r.road}", routes recomputed`);
+    showReportResult(); // the new route goes to the map first
+    drawBlocked();      // then the whole network with the closed road
   }
 
   // The blocked road in the middle of the map, the street next to it selected, the result in view.
@@ -527,9 +709,8 @@
     const r = state.report;
     const mid = reportMid();
     const start = r.start_lonlat || mid;
-    state.selected = state.plan.nearest(start[1], start[0]).index;
-    $("map-hint").hidden = true;
-    if (state.map) state.map.easeTo({ center: mid, zoom: 14, duration: 700 });
+    choose(start[1], start[0], false);
+    if (state.map) state.map.easeTo({ center: mid, zoom: 15, duration: 700 });
     updateMap();
     renderPanel();
     const box = $("report-result");
@@ -572,17 +753,64 @@
   for (const b of document.querySelectorAll(".pf")) {
     b.addEventListener("click", () => {
       if (b.dataset.profile === PROFILE) return;
-      const q = new URLSearchParams(location.search);
-      q.set("profile", b.dataset.profile);
-      q.set("mode", state.mode);
-      q.set("t", String(state.t));
-      location.search = q.toString();
+      location.search = profileQuery(b.dataset.profile).toString();
     });
+  }
+  // The other plan opens on the same street, moment and operator state. The point is the
+  // operator's selection on the console, not a resident position.
+  function profileQuery(profile) {
+    const q = new URLSearchParams(location.search);
+    for (const k of ["case", "lat", "lon", "confirmed", "town", "approved", "report", "demo", "fast"]) q.delete(k);
+    q.set("profile", profile);
+    q.set("mode", state.mode);
+    q.set("t", String(state.t));
+    if (state.caseId) q.set("case", state.caseId);
+    else if (state.selected >= 0) {
+      q.set("lat", state.plan.n.lat[state.selected].toFixed(5));
+      q.set("lon", state.plan.n.lon[state.selected].toFixed(5));
+    }
+    if (isEvent() && state.confirmed !== null) {
+      q.set("confirmed", String(state.confirmed));
+      if (state.town) q.set("town", state.town);
+      const keys = Object.entries(state.approved).map(([k, t]) => `${k}|${t}`);
+      if (keys.length) q.set("approved", keys.join(","));
+      if (state.reportDone) q.set("report", String(state.reportT));
+    }
+    return q;
+  }
+  // Brings back what profileQuery carried: the confirmation, approvals, the confirmed report
+  // and their log lines at the moments they happened.
+  function restoreOperator() {
+    if (!isEvent()) return;
+    const num = (k) => (params.get(k) !== null && params.get(k) !== "" && Number.isFinite(Number(params.get(k))) ? Number(params.get(k)) : null);
+    const confirmed = num("confirmed");
+    if (confirmed === null) return;
+    state.confirmed = confirmed;
+    state.town = towns().includes(params.get("town")) ? params.get("town") : towns()[0];
+    logAt(confirmed, `confirmed the breach${exercise()}`);
+    for (const item of (params.get("approved") || "").split(",")) {
+      const [town, type, t] = item.split("|");
+      const m = state.alerts.messages.find((x) => x.town === town && x.message_type === type);
+      if (!m || t === undefined || !Number.isFinite(Number(t))) continue;
+      state.approved[`${town}|${type}`] = Number(t);
+      logAt(Number(t), approvalText(m));
+    }
+    const rt = num("report");
+    if (rt !== null) {
+      const r = state.report.field_report;
+      state.reportDone = true;
+      state.reportT = rt;
+      blockReportedRoad();
+      logAt(rt, `confirmed report R1 "${r.type}, ${r.road}", routes recomputed`);
+    }
   }
   function openCase(c) {
     stop();
-    setT(Math.round(c.t / 300) * 300);
-    selectPoint(c.lat, c.lon, true);
+    // the point first, then one draw at the case's moment: the route goes out before the roads
+    choose(c.lat, c.lon, true);
+    state.caseId = c.id;
+    $("cases").value = c.id;
+    setT(caseT(c));
   }
   $("cases").addEventListener("change", (e) => {
     const c = CASES.find((x) => x.id === e.target.value);
@@ -592,11 +820,7 @@
   $("panel").addEventListener("click", (e) => {
     const id = e.target.id;
     if (id === "btn-confirm") return confirmBreach();
-    if (id === "btn-approve") {
-      const m = messageFor(state.town);
-      state.approved[`${m.town}|${m.message_type}`] = state.t;
-      return addLog(`approved the ${m.message_type.toLowerCase()} for ${m.town}${state.mode === "drill" ? " (EXERCISE)" : ""}`);
-    }
+    if (id === "btn-approve") return approve(messageFor(state.town));
     if (e.target.closest("[data-confirm-report]")) return confirmReport();
     const town = e.target.closest("tr[data-town]");
     if (town) {
@@ -628,27 +852,39 @@
   // ---------- demo script (technical spec, section 11, console steps) ----------
   async function runDemo(fast) {
     const wait = (ms) => new Promise((r) => setTimeout(r, fast ? 50 : ms));
+    // after every jump the map shows the new moment before the next step starts
+    const shown = () => mapSettled(fast ? 3000 : 8000);
     document.body.dataset.demo = "running";
     // 1. Plan: water moves down the Dnipro, roads close one after another
-    setMode("plan");
+    setMode("plan", true);
     setT(0);
+    await shown();
     await wait(1500);
     await play(30 * 3600, fast ? 300 : 12000);
+    await shown();
     await wait(1500);
     // 2. One street: the road out closes before the water reaches the house
+    choose(HOUSE.lat, HOUSE.lon, true);
     setT(8 * 3600);
-    selectPoint(HOUSE.lat, HOUSE.lon, true);
+    await shown();
     await wait(5000);
     // 3. Live: the operator confirms the breach, zones and alert drafts appear
-    setMode("live");
+    setMode("live", true);
     setT(600);
+    await shown();
     await wait(2500);
+    state.town = "Oleshky"; // the town of the street on show
     confirmBreach();
-    await wait(4000);
+    await shown();
+    await wait(2000);
+    approve(messageFor(state.town));
+    await wait(2000);
     // 5. A field report with an authenticated position changes the routes
     await play(state.report.time_of_report_h * 3600, fast ? 200 : 5000);
+    await shown();
     await wait(3000);
     confirmReport(); // ends on the blocked road and the before/after result in view
+    await shown();
     await wait(1000);
     document.body.dataset.demo = "done";
   }
@@ -660,6 +896,8 @@
     card: () => { const c = card(); return c && { kind: c.kind, deadline: c.deadline, street: c.street, names: c.names, bottleneck: c.bottleneck && c.bottleneck.t }; },
     closedRoads: () => { let k = 0; const p = state.plan; for (let i = 0; i < p.e.u.length; i++) { const c = p.closeOf(i); if (c !== null && c <= state.t) k++; } return k; },
     blocked: () => state.plan.blocked.size,
+    // what the map shows: the route line of the card is drawn, the roads are those of the moment
+    mapShows: () => ({ route: state.routeSentKey !== "" && state.routeDrawnKey === state.routeSentKey, roadsForNow: !!state.map && roadsAreForNow() }),
     select: (lat, lon) => selectPoint(lat, lon, false),
   };
 
@@ -684,26 +922,26 @@
       b.classList.toggle("on", b.dataset.profile === PROFILE);
       b.setAttribute("aria-pressed", String(b.dataset.profile === PROFILE));
     }
+    // the place only, so the list is not cut; the same street at several moments gets its time
+    const repeats = (c) => CASES.filter((x) => x.place === c.place).length > 1;
     $("cases").innerHTML = `<option value="">Example places</option>` +
-      CASES.map((c) => `<option value="${esc(c.id)}">${esc(c.place)}: ${esc(c.title.toLowerCase())}</option>`).join("");
+      CASES.map((c) => `<option value="${esc(c.id)}" title="${esc(c.place)}: ${esc(c.title)}">` +
+        `${esc(c.place)}${repeats(c) ? `, ${esc(BC.fmtT(caseT(c)))}` : ""}</option>`).join("");
     initMap();
-    setMode(params.get("mode") || "plan");
-    setT(Number(params.get("t")) || 0);
+    // state first, then one draw (the map draws on load with the same state)
     const first = CASES.find((c) => c.id === params.get("case"));
     const lat = Number(params.get("lat")), lon = Number(params.get("lon"));
-    const place = first || (params.get("lat") && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, t: state.t } : null);
+    const place = first || (params.get("lat") && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null);
+    setMode(params.get("mode") || "plan", true);
     if (place) {
-      if (first) { $("cases").value = first.id; if (!params.get("t")) setT(Math.round(first.t / 300) * 300); }
-      state.selected = plan.nearest(place.lat, place.lon).index;
-      $("map-hint").hidden = true;
+      choose(place.lat, place.lon, false);
+      if (first) { state.caseId = first.id; $("cases").value = first.id; }
       state.map.jumpTo({ center: [place.lon, place.lat], zoom: 13.2 });
-      renderPanel();
     }
+    restoreOperator();
+    setT(params.get("t") !== null ? Number(params.get("t")) || 0 : first ? caseT(first) : 0);
     document.body.dataset.ready = "1";
-    if (params.get("demo") === "1") {
-      const go = () => runDemo(params.get("fast") === "1");
-      if (document.body.dataset.mapReady) go(); else state.map.once("load", () => setTimeout(go, 0));
-    }
+    if (params.get("demo") === "1") mapReady.then(() => runDemo(params.get("fast") === "1"));
   }
   start().catch((err) => {
     $("panel").innerHTML = `<section class="sec">Could not load the plan: ${esc(err.message)}</section>`;

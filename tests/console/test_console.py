@@ -306,3 +306,163 @@ def test_example_place_opens_from_the_address_and_from_the_list(browser, web_ser
         assert not errors
     finally:
         ctx.close()
+
+
+def test_first_frame_has_the_route_and_the_roads_of_the_moment(browser, web_server):
+    # map-ready comes only after the roads of this moment are drawn, and the route marks wait for the line
+    for query in ("?case=kherson", "?case=oleshky&t=0"):
+        ctx, page, errors = open_console(browser, web_server, query)
+        try:
+            assert page.evaluate("BreachClockConsole.card()")["kind"] == "leave"
+            assert page.evaluate("BreachClockConsole.mapShows()") == {"route": True, "roadsForNow": True}
+            assert not errors
+        finally:
+            ctx.close()
+
+
+def test_card_after_a_field_report_does_not_contradict_itself(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server)
+    try:
+        go_live_and_confirm(page)
+        set_time(page, REPORT_T)
+        page.click("[data-confirm-report='R1']")
+        card = page.evaluate("BreachClockConsole.card()")
+        assert card["deadline"] == HOUSE_DEADLINE_S and card["bottleneck"] < HOUSE_DEADLINE_S
+        text = page.text_content("#street-card")
+        # the planned deadline is unchanged, and named as planned
+        assert page.text_content("#street-deadline").strip() == "06 Jun 12:48"
+        assert "Planned deadline" in text and "Leave by" not in text
+        assert "A field report closed a road on this route" in page.text_content("#street-cut")
+        assert "act" in page.get_attribute("#street-first", "class").split()
+        assert not errors
+    finally:
+        ctx.close()
+    # without a report the same street keeps "Leave by" and no note
+    ctx, page, errors = open_console(browser, web_server, f"?mode=live&t={REPORT_T}")
+    try:
+        select_house(page)
+        assert "Leave by" in page.text_content("#street-card")
+        assert page.query_selector("#street-cut") is None
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_latest_scenario_columns_are_named_apart(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?t=0")
+    try:
+        assert "Earliest deadlines by street" in page.text_content(".panel")
+        assert "Latest, any point on the street" in page.text_content("#ranking thead")
+        select_house(page)
+        assert "At this point, latest scenario" in page.text_content("#street-card")
+        assert "Road points in zone" in page.text_content("#zones thead")
+        assert "no deadline" in page.text_content("#zones tbody")
+        assert "first tenth" in page.text_content(".panel")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_example_places_list_shows_the_place_not_cut(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server)
+    try:
+        opts = page.evaluate("[...document.querySelectorAll('#cases option')].filter(o => o.value).map(o => [o.value, o.text, o.title])")
+        cases = {c["id"]: c for c in page.evaluate("window.BC_CASES")}
+        texts = [t for _, t, _ in opts]
+        assert len(set(texts)) == len(texts)  # the same street at several moments is told apart
+        for value, text, title in opts:
+            assert text.startswith(cases[value]["place"])
+            assert title == f'{cases[value]["place"]}: {cases[value]["title"]}'
+        sel = page.query_selector("#cases")
+        assert page.evaluate("el => el.scrollWidth <= el.clientWidth + 1", sel)
+        page.select_option("#cases", "kherson")
+        assert "Example place:" in page.text_content("#case-title")
+        page.select_option("#cases", "upriver")
+        assert page.evaluate("el => el.scrollWidth <= el.clientWidth + 1", sel)
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_log_lists_the_received_report_before_the_operator_action(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server)
+    try:
+        go_live_and_confirm(page)
+        set_time(page, REPORT_T)
+        page.click("[data-confirm-report='R1']")
+        lines = [d.text_content() for d in page.query_selector_all("#log div")]
+        received = next(i for i, x in enumerate(lines) if "report R1 received" in x)
+        confirmed = next(i for i, x in enumerate(lines) if "confirmed report R1" in x)
+        assert received < confirmed
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_switching_profile_keeps_the_street_and_the_operator_state(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=kherson")
+    try:
+        page.click("#pf-walk")
+        page.wait_for_url(re.compile(r"profile=walk"), timeout=60000)
+        page.wait_for_selector("body[data-map-ready='1']", timeout=90000)
+        assert page.evaluate("document.querySelector('#cases').value") == "kherson"
+        assert page.evaluate("BreachClockConsole.card()")["street"] == "Дорофєєва вулиця"
+        assert not errors
+    finally:
+        ctx.close()
+    ctx, page, errors = open_console(browser, web_server)
+    try:
+        page.click("#mode-live")
+        set_time(page, 900)
+        page.click("#btn-confirm")
+        page.click("#alerts .town[data-town='Kherson']")
+        page.click("#btn-approve")
+        set_time(page, REPORT_T)
+        page.click("[data-confirm-report='R1']")
+        before = [d.text_content() for d in page.query_selector_all("#log div")]
+        page.click("#pf-walk")
+        page.wait_for_url(re.compile(r"profile=walk"), timeout=60000)
+        page.wait_for_selector("body[data-map-ready='1']", timeout=90000)
+        assert page.get_attribute("body", "data-mode") == "live"
+        assert [d.text_content() for d in page.query_selector_all("#log div")] == before
+        assert page.evaluate("BreachClockConsole.blocked()") > 0
+        assert "Confirmed at 06 Jun 03:05 by duty.officer" in page.text_content("#confirmed-box")
+        set_time(page, 900)
+        page.click("#alerts .town[data-town='Kherson']")
+        assert "Approved at 06 Jun 03:05" in page.text_content("#alert-approved")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_demo_approves_the_oleshky_alert(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?demo=1&fast=1")
+    try:
+        page.wait_for_selector("body[data-demo='done']", timeout=90000)
+        log = page.text_content("#log")
+        assert "approved the alert for Oleshky" in log
+        assert log.index("confirmed the breach") < log.index("approved the alert for Oleshky")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_zones_show_on_the_overview_with_a_legend(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?mode=live&t=900")
+    try:
+        assert not page.is_visible(".legend .lg-zone")
+        page.click("#btn-confirm")
+        assert page.is_visible(".legend .lg-zone")
+        assert "Zone A: leave" in page.text_content(".legend")
+        assert "Zone C: stay informed" in page.text_content(".legend")
+        assert not errors
+    finally:
+        ctx.close()
+    # at street zoom the coarse zone cells are not drawn, so the legend leaves them out too
+    ctx, page, errors = open_console(browser, web_server, "?mode=live&t=900&case=oleshky")
+    try:
+        page.click("#btn-confirm")
+        assert not page.is_visible(".legend .lg-zone")
+        assert not errors
+    finally:
+        ctx.close()

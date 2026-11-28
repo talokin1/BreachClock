@@ -6,8 +6,8 @@
   <meta name="description" content="BreachClock. Dam breach plans that tell every street when to leave and which road to take. Works offline.">
   <title>BreachClock</title>
   <link rel="icon" href="citizen/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="shared/tokens.css?v=8">
-  <link rel="stylesheet" href="home.css?v=8">
+  <link rel="stylesheet" href="shared/tokens.css?v=10">
+  <link rel="stylesheet" href="home.css?v=10">
 </head>
 <body>
   <header class="top">
@@ -26,42 +26,56 @@
       <div class="pitch">
         <span class="tag" id="hindcast-tag">HINDCAST 2023</span>
         <h1>When a dam fails, every street gets a time to leave and a road to take.</h1>
-        <p class="lead">A flood map tells you when your house goes under water. It does not tell you that the only
-          road out closes hours earlier. BreachClock gives each street a departure deadline and a route, drafts
-          the alert for each town, and keeps the plan on the phone when the network is gone.</p>
+        <p class="lead" id="lead">A flood map tells you when your house goes under water. It does not tell you
+          that the road out can close first: in the 2023 hindcast, <b>16%</b> of flooded streets in Oleshky lose
+          their way out more than an hour before the water reaches the door. BreachClock gives each street a
+          departure deadline and a route, drafts the alert for each town, and keeps the plan on the phone when
+          the network is gone.</p>
         <div class="cta">
           <a class="btn primary" id="open-console" href="console/?demo=1">
             <b>Open operator console</b><span>Kakhovka, 6 June 2023. The replay plays by itself</span></a>
           <a class="btn" id="open-citizen" href="citizen/">
             <b>Open resident app</b><span>Best on a phone. Works in airplane mode after the first visit</span></a>
         </div>
+        <p class="eu" id="eu-line">Copernicus terrain under the flood model and Sentinel imagery to check the flood
+          extent; alerts drafted for Galileo EWSS; field reports checked with Galileo OSNMA.</p>
         <div class="before" id="before-breach">
-          <b>Before the breach: which roads will the flood cut?</b>
+          <p class="val"><b>Before the breach.</b> See which roads the flood will cut and when, before any water.</p>
+          <span class="key" aria-label="Map key"><span><i class="ln later"></i>Will be cut</span><span><i class="ln never"></i>Does not flood</span></span>
           <span class="go"><a href="citizen/?event=0&amp;case=oleshky">Resident app</a><a href="console/?case=oleshky&amp;t=0">Console</a></span>
         </div>
       </div>
 
       <figure class="phone" aria-label="Resident app, live preview">
         <div class="screen"><iframe id="preview" title="Resident app preview" src="citizen/" loading="lazy"></iframe></div>
-        <figcaption>A street in Oleshky, 9 h 35 min after the Kakhovka dam breach. Hindcast of 2023</figcaption>
+        <figcaption>Live: a street in Oleshky, counting down from 9 h 35 min after the breach. Hindcast 2023.</figcaption>
       </figure>
     </section>
 
     <section class="story" id="story">
-      <p>Kakhovka dam, 6 June 2023, breach at 02:50 Kyiv time. BreachClock replays it street by street.</p>
+      <p>Kakhovka dam, 6 June 2023, breach at 02:50 Kyiv time. BreachClock replays it street by street as a
+        hindcast.</p>
+      <p class="more">In the plan by car, the first street in zone A has to leave by <b>06 Jun 06:46</b>. Water first
+        reaches the roads of Oleshky at 06 Jun 09:38, of Hola Prystan at 06 Jun 10:32 and of Kherson at
+        06 Jun 11:08.</p>
     </section>
 
     <section class="space" id="space" aria-labelledby="space-h">
       <h2 id="space-h">EU space data inside</h2>
       <div class="space-items">
-        <a href="console/?t=28800"><b>Copernicus Sentinel</b>
-          <span>Terrain and imagery under the flood model. A new scene over the dam triggers a recompute.</span></a>
+        <a href="#how"><b>Copernicus Sentinel</b>
+          <span>Copernicus DEM terrain under the flood model; Sentinel-1 and Sentinel-2 to check the flood extent.
+            Each new Sentinel scene over the dam is meant to trigger a recompute.</span>
+          <span class="do">See how it works</span></a>
         <a href="console/?mode=live&amp;t=23400"><b>Galileo EWSS</b>
-          <span>A 122-bit alert draft for each town, ready for an officer to approve.</span></a>
+          <span>A 122-bit alert draft for each town, ready for an officer to approve.</span>
+          <span class="do">Press Confirm the breach to see the 122-bit drafts</span></a>
         <a href="console/?mode=live&amp;t=25200"><b>Galileo OSNMA</b>
-          <span>A field report's position is authenticated before it changes the routes.</span></a>
+          <span>A field report's position is authenticated before it changes the routes.</span>
+          <span class="do">Press Confirm on report R1 to see the routes change</span></a>
         <a href="citizen/"><b>Galileo positioning</b>
-          <span>The phone finds its street and its way out offline.</span></a>
+          <span>The phone finds its street and its way out offline.</span>
+          <span class="do">Open the resident app, tap Places to try a street</span></a>
       </div>
     </section>
 
@@ -77,13 +91,15 @@
       <ol class="steps">
         <li>
           <h3>Water and roads, computed in advance</h3>
-          <p>For each dam the breach is modelled across several scenarios on Copernicus terrain. For every road we
-            get the moment it becomes impassable.</p>
+          <p>For each dam the breach is modelled across several scenarios on Copernicus DEM terrain. For every
+            road we get the moment it becomes impassable. Sentinel-1 and Sentinel-2 images are there to check the
+            flood extent.</p>
         </li>
         <li>
           <h3>A deadline for every street</h3>
           <p>From safe ground we work back to each street: the latest moment to leave and the road that is still
-            open. The earliest scenario sets the deadline. A new Sentinel scene over the reservoir triggers a check.</p>
+            open. The earliest scenario sets the deadline. Each new Sentinel scene over the dam is meant to
+            trigger a recompute.</p>
         </li>
         <li>
           <h3>A plan that works without a network</h3>
@@ -96,13 +112,24 @@
     <section class="band" id="who">
       <h2>Who it is for</h2>
       <div class="who">
-        <div><h3>Dam operators</h3>
-          <p>A breach emergency plan with a deadline and a route for every street, updated with each Sentinel scene.</p></div>
-        <div><h3>Civil protection</h3>
-          <p>Zones, alert drafts to approve, and a drill mode for exercises.</p></div>
-        <div><h3>Residents</h3>
-          <p>A free plan on the phone that works offline.</p></div>
+        <div data-buyer="operator"><h3>Dam operators</h3>
+          <p class="cmp"><span class="k">Today</span>A static PDF plan from consultants: one scenario, not
+            updated, and it tells the resident nothing.</p>
+          <p class="cmp new"><span class="k">With BreachClock</span>A living plan with a deadline and a road for
+            every street, built to be updated with each Sentinel scene.</p></div>
+        <div data-buyer="civil"><h3>Civil protection</h3>
+          <p class="cmp"><span class="k">Today</span>The alert channels exist, but the content is missing, so
+            warnings come late or vague.</p>
+          <p class="cmp new"><span class="k">With BreachClock</span>Zones and an alert draft per town, ready for
+            an officer to approve, and a drill mode for exercises.</p></div>
+        <div data-buyer="resident"><h3>Residents</h3>
+          <p class="cmp"><span class="k">Today</span>A flood map says when the house goes under water, not when to
+            leave or by which road.</p>
+          <p class="cmp new"><span class="k">With BreachClock</span>A free plan for their street on the phone: the
+            deadline and the road out, offline.</p></div>
       </div>
+      <p class="delivery" id="delivery">Delivered as one plan per dam: the console for the operator and civil
+        protection, and the same plan kept offline on residents' phones.</p>
     </section>
 
     <section class="band" id="try">
@@ -134,7 +161,7 @@
     <a href="https://github.com/talokin1/BreachClock">Source and attribution</a>
   </footer>
 
-  <script src="shared/cases.js?v=8"></script>
+  <script src="shared/cases.js?v=10"></script>
   <script>
     document.getElementById("case-grid").innerHTML = (window.BC_CASES || []).map(function (c) {
       return '<div class="case" data-case="' + c.id + '"><span class="kind k-' + c.kind + '"></span><b>' + c.title + '</b>' +
