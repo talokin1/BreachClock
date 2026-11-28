@@ -60,7 +60,15 @@
     $("offline-status").textContent = saved ? "Plan saved on this phone" : "Saving the plan on this phone…";
   }
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(() => {
+    // A new release takes over a page that an older worker served: load it again, once.
+    const hadWorker = Boolean(navigator.serviceWorker.controller);
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadWorker || reloaded) return;
+      reloaded = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(() => navigator.serviceWorker.ready).then(() => {
       saved = true;
       footText();
       document.body.dataset.offlineReady = "1";
@@ -408,8 +416,26 @@
   }
 
   updateNet();
-  start().catch(() => {
-    $("card").innerHTML = '<h1 class="head small">No plan on this phone yet</h1><p class="say">Open the app once with a network to download your plan.</p>';
+  // The plan did not load. With a network that means stale saved files, so drop them and
+  // load again, once. Without a network there is nothing to show yet.
+  async function recover() {
+    let again = false;
+    try { again = navigator.onLine && !sessionStorage.getItem("bc.recovered"); } catch (e) { /* private mode */ }
+    if (again) {
+      try {
+        sessionStorage.setItem("bc.recovered", "1");
+        if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+        if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+      } catch (e) { /* reload anyway */ }
+      location.reload();
+      return;
+    }
+    $("dam-name").textContent = "BreachClock";
+    $("actions").innerHTML = "";
+    $("card").innerHTML = navigator.onLine
+      ? '<h1 class="head small">The plan did not load</h1><p class="say">Reload the page. If it keeps happening, clear the site data for this page.</p>'
+      : '<h1 class="head small">No plan on this phone yet</h1><p class="say">Open the app once with a network to download your plan.</p>';
     $("mapwrap").hidden = true;
-  });
+  }
+  start().catch(recover);
 })();

@@ -1,9 +1,10 @@
 // Service worker for the resident app. Keeps the app and the plan on the phone (AC-11.1).
-// App files: cache first. Plan data: network first, so a fresh plan replaces the old one,
-// and the saved copy is used when there is no network.
+// Everything is network first: with a network the phone always gets the current files, and the
+// saved copy is used only when there is no network. A cache-first shell once mixed files of two
+// releases on a returning phone, which broke the page.
 // The driving plan is saved at install. The walking plan is saved the first time it is opened.
 
-const CACHE = "breachclock-citizen-v3";
+const CACHE = "breachclock-citizen-v5";
 const DATA = "../data/kakhovka";
 const SHELL = [
   "./",
@@ -25,7 +26,12 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // "reload" skips the browser's own HTTP cache, so the saved copy is never an older release
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(SHELL.map((url) => new Request(url, { cache: "reload" }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -41,25 +47,15 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-
-  if (url.pathname.includes("/data/")) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
+  event.respondWith(
+    fetch(req, { cache: "no-cache" })
+      .then((res) => {
+        if (res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req)),
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(req, copy));
-      return res;
-    })),
+        }
+        return res;
+      })
+      .catch(() => caches.match(req, { ignoreSearch: true })),
   );
 });
