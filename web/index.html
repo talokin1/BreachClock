@@ -6,13 +6,14 @@
   <meta name="description" content="BreachClock. Dam breach plans that tell every street when to leave and which road to take. Works offline.">
   <title>BreachClock</title>
   <link rel="icon" href="citizen/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="shared/tokens.css?v=5">
-  <link rel="stylesheet" href="home.css?v=5">
+  <link rel="stylesheet" href="shared/tokens.css?v=6">
+  <link rel="stylesheet" href="home.css?v=6">
 </head>
 <body>
   <header class="top">
     <div class="brand">BreachClock</div>
     <nav>
+      <a href="#cases">Choose a street</a>
       <a href="#how">How it works</a>
       <a href="#try">What to try</a>
       <a href="https://github.com/talokin1/BreachClock">GitHub</a>
@@ -38,6 +39,13 @@
         <div class="screen"><iframe id="preview" title="Resident app preview" src="citizen/" loading="lazy"></iframe></div>
         <figcaption>A street in Oleshky, 9 h 35 min after the Kakhovka dam breach. Hindcast of 2023</figcaption>
       </figure>
+    </section>
+
+    <section class="band" id="cases">
+      <h2>Choose a street</h2>
+      <p class="sub">Ten places from the Kakhovka plan, flooded and not. Or pick any point yourself: click the map in the
+        console, or tap Places in the resident app.</p>
+      <div class="cases" id="case-grid"></div>
     </section>
 
     <section class="band" id="how">
@@ -90,6 +98,14 @@
     <a href="https://github.com/talokin1/BreachClock">Source and attribution</a>
   </footer>
 
+  <script src="shared/cases.js?v=6"></script>
+  <script>
+    document.getElementById("case-grid").innerHTML = (window.BC_CASES || []).map(function (c) {
+      return '<div class="case" data-case="' + c.id + '"><span class="kind k-' + c.kind + '"></span><b>' + c.title + '</b>' +
+        '<span class="where">' + c.place + '</span><p>' + c.note + '</p>' +
+        '<span class="go"><a href="citizen/?case=' + c.id + '">Resident app</a><a href="console/?case=' + c.id + '">Console</a></span></div>';
+    }).join("");
+  </script>
   <script>
     // Pass a forced theme on to the pages this one links to. Nothing is sent anywhere.
     (function () {

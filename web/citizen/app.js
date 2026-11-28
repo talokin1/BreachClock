@@ -16,6 +16,8 @@
 
   BC.initTheme();
   const params = new URLSearchParams(location.search);
+  const CASES = window.BC_CASES || [];
+  const CASE = CASES.find((c) => c.id === params.get("case")) || null;
   const $ = (id) => document.getElementById(id);
   const esc = BC.esc;
   const store = {
@@ -81,7 +83,7 @@
     const forced = params.get("t");
     const recent = Math.abs(Date.now() - plan.breach.getTime()) < RECENT_MS;
     if (forced === null && recent) return () => Math.max(0, (Date.now() - plan.breach.getTime()) / 1000);
-    const t0 = forced !== null ? Number(forced) || 0 : REPLAY_T0_S;
+    const t0 = forced !== null ? Number(forced) || 0 : CASE ? CASE.t : REPLAY_T0_S;
     const start = performance.now();
     return () => t0 + (performance.now() - start) / 1000;
   }
@@ -374,13 +376,53 @@
   function setHome(pos) {
     state.home = pos;
     store.set("bc.home", `${pos.lat.toFixed(5)},${pos.lon.toFixed(5)}`);
+    // the address no longer names the place on screen
+    const q = new URLSearchParams(location.search);
+    if (q.has("case") || q.has("lat")) {
+      const t = state.clock ? Math.round(state.clock()) : null;
+      q.delete("case"); q.delete("lat"); q.delete("lon");
+      if (t !== null) q.set("t", String(t));
+      history.replaceState(null, "", `${location.pathname}?${q}`);
+    }
     state.node = state.plan.nearest(pos.lat, pos.lon).index;
     render(true);
+  }
+
+  // ---------- places for the demo ----------
+  function go(changes) {
+    const q = new URLSearchParams(location.search);
+    for (const [k, v] of Object.entries(changes)) { if (v === null) q.delete(k); else q.set(k, String(v)); }
+    location.search = q.toString();
+  }
+  function openPlaces() {
+    const plan = state.plan;
+    const now = state.clock ? Math.round(state.clock() / 300) * 300 : REPLAY_T0_S;
+    const range = $("time-range");
+    range.max = String(Math.min(plan.span, 60 * 3600));
+    range.value = String(Math.min(now, Number(range.max)));
+    const label = () => { $("time-label").textContent = `${BC.fmtT(Number(range.value))}, ${plan.dayClock(Number(range.value))}`; };
+    range.oninput = label;
+    label();
+    $("case-list").innerHTML = CASES.map((c) => `<button type="button" class="case${CASE && CASE.id === c.id ? " on" : ""}" data-case="${esc(c.id)}">` +
+      `<b>${esc(c.title)}</b><span>${esc(c.place)}, ${esc(plan.dayClock(c.t))}</span></button>`).join("");
+    $("places").hidden = false;
   }
 
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest("button");
     if (!b) return;
+    if (b.id === "btn-places") return openPlaces();
+    if (b.id === "places-close") { $("places").hidden = true; return; }
+    if (b.dataset.case) return go({ case: b.dataset.case, t: null, lat: null, lon: null, event: null });
+    if (b.id === "btn-time") return go({ t: $("time-range").value, event: null });
+    if (b.id === "btn-pick") {
+      $("places").hidden = true;
+      state.picking = true;
+      document.body.dataset.showMap = "1";
+      render();
+      $("mapwrap").scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (b.id === "btn-car") setProfile("car");
     else if (b.id === "btn-walk") setProfile("walk");
     else if (b.id === "btn-steps") { state.steps = !state.steps; render(); }
@@ -400,6 +442,11 @@
   async function start() {
     const savedHome = (store.get("bc.home") || "").split(",").map(Number);
     state.home = savedHome.length === 2 && savedHome.every(Number.isFinite) ? { lat: savedHome[0], lon: savedHome[1] } : HOME;
+    // a place from the address wins over the saved home and is not saved
+    if (CASE) state.home = { lat: CASE.lat, lon: CASE.lon };
+    else if (Number.isFinite(Number(params.get("lat"))) && params.get("lon")) {
+      state.home = { lat: Number(params.get("lat")), lon: Number(params.get("lon")) };
+    }
     const wanted = state.profile;
     state.profile = "";
     await usePlan(wanted);

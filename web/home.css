@@ -91,6 +91,20 @@ h3 { font-size: 17px; font-weight: 800; line-height: 1.25; }
 .try b { display: block; font-size: 16px; font-weight: 800; }
 .try span { display: block; font-size: 14px; color: var(--ink-2); line-height: 1.4; }
 
+.sub { font-size: 16px; color: var(--ink-2); max-width: 70ch; margin: -12px 0 22px; }
+.cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0 28px; }
+.cases .case { border-top: 2px solid var(--ink); padding: 12px 0 18px; display: flex; flex-direction: column; }
+.cases .kind { width: 28px; height: 8px; margin-bottom: 10px; background: var(--act); }
+.cases .k-last { background: var(--act); }
+.cases .k-leave { background: var(--soon); }
+.cases .k-nowhere, .cases .k-refuge { background: var(--ink); }
+.cases .k-dry { background: transparent; box-shadow: inset 0 0 0 2px var(--soon-ink); }
+.cases .k-safe { background: var(--way); }
+.cases b { font-size: 17px; font-weight: 800; line-height: 1.25; }
+.cases .where { font-size: 14px; margin-top: 2px; }
+.cases p { font-size: 14px; color: var(--ink-2); line-height: 1.4; margin-top: 6px; flex: 1; }
+.cases .go { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; font-weight: 700; }
+
 /* ---------- footer ---------- */
 .foot {
   border-top: 1px solid var(--rule);

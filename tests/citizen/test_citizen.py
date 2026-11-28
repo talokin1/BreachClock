@@ -190,3 +190,50 @@ def test_theme_is_light_unless_asked(browser, web_server, scheme, query, colour)
         assert page.evaluate("getComputedStyle(document.body).backgroundColor") == colour
     finally:
         ctx.close()
+
+
+CASES_JS = (Path(__file__).resolve().parents[2] / "web" / "shared" / "cases.js").read_text("utf-8")
+CASES = __import__("re").findall(r'id: "(\w+)".*?kind: "(\w+)"', CASES_JS, flags=16)
+
+
+def test_there_are_flooded_and_dry_example_places():
+    kinds = {k for _, k in CASES}
+    assert len(CASES) >= 10
+    assert {"leave", "last", "nowhere", "refuge", "dry", "safe"} <= kinds
+
+
+@pytest.mark.parametrize("case_id,kind", CASES)
+def test_every_example_place_gives_the_card_it_promises(browser, web_server, case_id, kind):
+    ctx, page = open_app(browser, web_server, query=f"?case={case_id}")
+    try:
+        assert page.get_attribute("body", "data-kind") == kind
+        assert page.text_content("#card-headline").strip()
+        # a place from the address is not saved as the home
+        assert page.evaluate("localStorage.getItem('bc.home')") is None
+    finally:
+        ctx.close()
+
+
+def test_places_sheet_switches_place_time_and_lets_pick_a_point(browser, web_server):
+    ctx, page = open_app(browser, web_server)
+    try:
+        page.click("#btn-places")
+        assert len(page.query_selector_all("#case-list .case")) == len(CASES)
+        page.click("#case-list .case[data-case='safe']")
+        page.wait_for_selector("body[data-kind='safe'][data-ready='1']", timeout=60000)
+        page.wait_for_selector("body[data-map-ready='1']", timeout=60000)
+
+        page.click("#btn-places")
+        page.click("#btn-pick")
+        assert page.is_visible("#map-hint")
+        page.click("#map", position={"x": 80, "y": 80})
+        assert page.evaluate("localStorage.getItem('bc.home')") is not None
+        assert "case=" not in page.url
+
+        page.click("#btn-places")
+        page.evaluate("document.querySelector('#time-range').value = 7200")
+        page.click("#btn-time")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        assert "t=7200" in page.url and page.text_content("#band-clock").strip() == "04:50"
+    finally:
+        ctx.close()
