@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BreachClock demo. Dam breach plans that tell every street when to leave and which road to take. Works offline.">
+  <title>BreachClock demo</title>
+  <link rel="icon" href="citizen/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">BreachClock</div>
+    <span class="tag" id="badge-synthetic">synthetic demo data</span>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#try">What to try</a>
+      <a href="https://github.com/talokin1/BreachClock">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="pitch">
+        <p class="over">Team NeoNa · 12th CASSINI Hackathon · EU Space for Peace &amp; Resilience</p>
+        <h1>When a dam fails, every street gets a time to leave and a road to take.</h1>
+        <p class="lead">A flood map tells you when your house goes under water. It does not tell you that the only
+          bridge out closes an hour earlier. BreachClock gives each street a departure deadline and a route, drafts
+          the alert for each zone, and keeps the plan on the phone when the network is gone.</p>
+        <div class="cta">
+          <a class="btn primary" id="open-console" href="console/?demo=1">
+            <b>Open operator console</b><span>The demo plays by itself, about a minute</span></a>
+          <a class="btn" id="open-citizen" href="citizen/">
+            <b>Open resident app</b><span>Best on a phone. Works in airplane mode after the first visit</span></a>
+        </div>
+        <p class="fine">Everything here runs on a fictional valley. The times are not results of the flood model
+          and are not forecasts for any real dam.</p>
+      </div>
+
+      <figure class="phone" aria-label="Resident app, live preview">
+        <div class="screen"><iframe id="preview" title="Resident app preview" src="citizen/?t=3120" loading="lazy"></iframe></div>
+        <figcaption>Live preview of the resident app, 52 minutes after the breach</figcaption>
+      </figure>
+    </section>
+
+    <section class="band" id="how">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <h3>Water and roads, computed in advance</h3>
+          <p>For each dam the breach is modelled across several scenarios on Copernicus terrain. For every road we
+            get the moment it becomes impassable.</p>
+        </li>
+        <li>
+          <h3>A deadline for every street</h3>
+          <p>From safe ground we work back to each street: the latest moment to leave and the road that is still
+            open. The earliest scenario sets the deadline. A new Sentinel scene over the reservoir triggers a check.</p>
+        </li>
+        <li>
+          <h3>A plan that works without a network</h3>
+          <p>The plan is stored on the phone and the position comes from Galileo. Civil protection gets zones and
+            alert drafts for EU-Alert and the Galileo Emergency Warning Satellite Service. An officer approves them.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="band" id="try">
+      <h2>What to try</h2>
+      <div class="try">
+        <a href="console/?demo=1"><b>Operator console, self-running demo</b>
+          <span>Water moves down the valley, bridges close one by one, the operator confirms a scenario, a spoofed field report is held back and a genuine one changes the routes.</span></a>
+        <a href="console/?mode=drill&amp;t=3120"><b>Console in drill mode</b>
+          <span>The same screen for exercises, with the EXERCISE banner always visible.</span></a>
+        <a href="citizen/?t=3120"><b>Resident app, 23 minutes left</b>
+          <span>Minutes left, the deadline, where to go and which bridge closes first.</span></a>
+        <a href="citizen/?event=0"><b>Resident app before an event</b>
+          <span>How much time this street would have, and the way out to rehearse.</span></a>
+        <a href="citizen/?t=4600"><b>Resident app after the deadline</b>
+          <span>No safe road is left, so the app says to go up and wait for rescue.</span></a>
+        <a href="citizen/?t=3120&amp;theme=dark"><b>Night theme</b>
+          <span>Both screens follow the device setting. This link forces the dark one.</span></a>
+      </div>
+    </section>
+
+    <section class="band" id="real">
+      <h2>What is real in this demo</h2>
+      <div class="cols">
+        <div>
+          <h3>Working now</h3>
+          <ul>
+            <li>Both interfaces, in a light and a dark theme</li>
+            <li>The offline plan: after one visit the resident app opens without a network</li>
+            <li>Position from the phone. It never leaves the device</li>
+            <li>The operator flow: confirm a scenario, review alert drafts, handle field reports, action log</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Synthetic for now</h3>
+          <ul>
+            <li>The valley, its roads and its people are fictional</li>
+            <li>Water arrival is a simple formula, not the flood model</li>
+            <li>The 122-bit Galileo message is a placeholder</li>
+            <li>"Approve and send" records the approval and transmits nothing</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Where we draw the line</h3>
+          <ul>
+            <li>The authority decides when to alert. We only draft the text</li>
+            <li>The app does not track anyone</li>
+            <li>No breach scenarios for operating Ukrainian dams. Kakhovka appears only as a reconstruction of 2023</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>BreachClock, team NeoNa</span>
+    <span>Built on Copernicus data and Galileo signals. Map data © OpenStreetMap contributors. SYNTHETIC demo data.</span>
+    <a href="https://github.com/talokin1/BreachClock">Source and attribution on GitHub</a>
+  </footer>
+
+  <script>
+    // Pass a forced theme on to the pages this one links to. Nothing is sent anywhere.
+    (function () {
+      var t = new URLSearchParams(location.search).get("theme");
+      if (t !== "dark" && t !== "light") return;
+      document.documentElement.dataset.theme = t;
+      var add = function (u) { return u.indexOf("theme=") >= 0 ? u : u + (u.indexOf("?") >= 0 ? "&" : "?") + "theme=" + t; };
+      document.querySelectorAll('a[href^="console/"], a[href^="citizen/"]').forEach(function (a) { a.setAttribute("href", add(a.getAttribute("href"))); });
+      var f = document.getElementById("preview");
+      f.setAttribute("src", add(f.getAttribute("src")));
+    })();
+  </script>
+</body>
+</html>

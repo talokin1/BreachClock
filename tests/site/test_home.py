@@ -1,0 +1,71 @@
+"""Checks for the demo home page (web/index.html), the single link we hand to the jury."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+WEB = Path(__file__).resolve().parents[2] / "web"
+
+
+def test_home_links_to_both_apps_and_labels_synthetic_data(browser, web_server):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(f"{web_server}/")
+        assert "synthetic" in page.text_content("#badge-synthetic")
+        assert "SYNTHETIC" in page.text_content("footer")
+        assert "Copernicus" in page.text_content("footer") and "OpenStreetMap" in page.text_content("footer")
+        assert page.get_attribute("#open-console", "href") == "console/?demo=1"
+        assert page.get_attribute("#open-citizen", "href") == "citizen/"
+
+        # every internal link points at a page that exists
+        hrefs = page.eval_on_selector_all("a[href]", "els => els.map(a => a.getAttribute('href'))")
+        internal = [h for h in hrefs if not h.startswith(("http", "#"))]
+        assert len(internal) >= 8
+        for h in internal:
+            assert (WEB / h.split("?")[0] / "index.html").is_file(), h
+
+        # the live preview shows the resident app with its timer
+        frame = page.frame_locator("#preview")
+        frame.locator("body[data-ready='1']").wait_for()
+        assert frame.locator("#card-left").text_content().strip() == "23min"
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_home_on_a_phone_hides_the_preview_and_opens_the_app(browser, web_server):
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page()
+    try:
+        page.goto(f"{web_server}/")
+        assert not page.is_visible(".phone")
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        page.click("#open-citizen")
+        page.wait_for_selector("body[data-ready='1']")
+        assert page.url.endswith("/citizen/")
+        page.click("#demo-home")
+        page.wait_for_selector("#open-console")
+    finally:
+        ctx.close()
+
+
+def test_console_brand_leads_back_to_the_home_page(browser, web_server):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    try:
+        page.goto(f"{web_server}/console/")
+        page.wait_for_selector("body[data-ready='1']")
+        page.click("#demo-home")
+        page.wait_for_selector("#open-console")
+    finally:
+        ctx.close()
+
+
+def test_site_has_no_absolute_paths_so_it_works_under_a_pages_subfolder():
+    for f in ("index.html", "console/index.html", "citizen/index.html", "citizen/manifest.webmanifest"):
+        text = (WEB / f).read_text("utf-8")
+        for bad in ('href="/', 'src="/', '"start_url": "/'):
+            assert bad not in text, f"{f} has an absolute path: {bad}"
