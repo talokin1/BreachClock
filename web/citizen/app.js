@@ -41,11 +41,14 @@
     fix: null,        // [lon, lat] from the device GNSS
     clock: null,      // () => seconds since the breach, or null before an event
     picking: false,
+    outside: false,   // the home is farther than FAR_AWAY_M from every road of the plan
+    sheetBefore: false,
     steps: false,
     loading: false,
     map: null,
     layers: null,
     markers: [],
+    boxes: [],        // screen boxes of the labels on the map, to keep them apart
     meMarker: null,
     key: "",
     fitKey: "",
@@ -78,17 +81,20 @@
   }
 
   // ---------- time ----------
+  function clockFrom(t0) {
+    const start = performance.now();
+    return () => t0 + (performance.now() - start) / 1000;
+  }
   function makeClock(plan) {
     if (params.get("event") === "0" || !plan.breach) return null;
     const forced = params.get("t");
     const recent = Math.abs(Date.now() - plan.breach.getTime()) < RECENT_MS;
     if (forced === null && recent) return () => Math.max(0, (Date.now() - plan.breach.getTime()) / 1000);
-    const t0 = forced !== null ? Number(forced) || 0 : CASE ? CASE.t : REPLAY_T0_S;
-    const start = performance.now();
-    return () => t0 + (performance.now() - start) / 1000;
+    return clockFrom(forced !== null ? Number(forced) || 0 : CASE ? CASE.t : REPLAY_T0_S);
   }
   function timerHTML(s) {
     const p = BC.leftParts(s);
+    if (p.h > 0 && p.m === 0) return `<p class="timer long" id="card-left"><b>${p.h}</b><i>h</i></p>`;
     if (p.h > 0) return `<p class="timer long" id="card-left"><b>${p.h}</b><i>h</i><b>${p.m}</b><i>min</i></p>`;
     return `<p class="timer" id="card-left"><b>${p.m}</b><i>min</i></p>`;
   }
@@ -140,8 +146,12 @@
     if (c.bottleneck) {
       const flood = state.plan.arrivalS(c.lonlat[1], c.lonlat[0]);
       const later = flood !== null && flood > c.bottleneck.t ? " Your street floods later, but by then the road out is gone." : "";
+      // the route for leaving right after the breach can use a road that is gone before the
+      // deadline; the deadline then holds on another road out, so say so
+      const gone = c.deadline !== null && c.bottleneck.t < c.deadline
+        ? `<p class="aside" id="card-gone">After ${esc(dur(c.bottleneck.t))} this road is gone; the plan then uses another road out until the deadline.</p>` : "";
       note = `<div class="note" id="card-first">${ICON.clock}<div><b>${esc(c.bottleneck.name || "A road on your way")} closes first</b>, ` +
-        `${esc(dur(c.bottleneck.t))} after the breach.${later}</div></div>`;
+        `${esc(dur(c.bottleneck.t))} after the breach.${later}${gone}</div></div>`;
     }
     return `<p class="calm-lead">If the dam fails, you will have</p>` + timerHTML(c.deadline) +
       `<p class="calm-after" id="card-headline">to leave home${state.profile === "walk" ? " on foot" : ""}, counted from the breach.${more}</p>` +
@@ -186,9 +196,16 @@
       `<button type="button" id="btn-walk" class="btn${on("walk")}" aria-pressed="${state.profile === "walk"}">On foot</button>`;
   }
 
+  // A point farther than FAR_AWAY_M from every road of the plan is outside it: no card for it.
+  function outsideCard() {
+    return `<h1 class="head small" id="card-headline">Outside the plan</h1>` +
+      `<p class="say">This place is outside the plan for the Kakhovka dam. Pick a point closer to the river.</p>`;
+  }
+
   function render(force) {
     if (!state.plan || state.loading) return;
     const c = current();
+    if (state.outside) c.kind = "outside";
     const minute = c.t === null ? "" : Math.floor(c.t / 60);
     const key = [c.kind, c.live, minute, state.node, state.profile, state.picking, state.steps].join("|");
     if (!force && key === state.key) return;
@@ -198,46 +215,78 @@
     const stuck = c.kind === "nowhere" || c.kind === "stay";
     document.body.dataset.kind = c.kind;
     document.body.dataset.state = c.live ? "live" : "calm";
+    document.body.toggleAttribute("data-picking", state.picking);
     $("alert-status").hidden = c.live;
-    $("btn-home-live").hidden = !c.live;
+    $("btn-home-live").hidden = !c.live || state.picking || c.kind === "outside";
 
     const band = $("band");
-    const bandText = c.kind === "safe" ? "You are in a safe zone"
+    // "Leave now" only when it is close; with more than an hour left the band names the same
+    // clock time as the card
+    const leaveBy = c.kind === "leave" && c.live && c.deadline - c.t > 3600;
+    const bandText = c.kind === "outside" ? ""
+      : c.kind === "safe" ? "You are in a safe zone"
       : c.kind === "dry" ? "Water does not reach your street"
       : stuck || c.kind === "refuge" ? (c.live ? "No safe road left" : "No safe road from here")
+      : leaveBy ? `Dam failure. Leave by ${c.at(c.deadline)}`
       : c.live ? "Dam failure. Leave now." : "";
     band.hidden = !bandText;
     band.dataset.tone = c.kind === "safe" ? "safe" : c.kind === "dry" ? "soon" : "act";
     $("band-text").textContent = bandText;
     $("band-clock").textContent = c.live ? state.plan.clock(c.t) : "";
 
-    $("card").innerHTML = c.kind === "safe" || c.kind === "dry" ? safeCard(c)
+    $("card").innerHTML = state.picking
+      ? `<h1 class="head small" id="card-headline">Tap your street on the map</h1>` +
+        `<p class="say">The app finds its deadline and the road that is still open.</p>`
+      : c.kind === "outside" ? outsideCard()
+      : c.kind === "safe" || c.kind === "dry" ? safeCard(c)
       : c.kind === "refuge" ? refugeCard(c)
       : stuck ? goUpCard(c)
       : c.live ? leaveLive(c) : leaveCalm(c);
 
     let actions = "";
-    if (stuck || c.kind === "refuge") {
-      actions = `<a class="btn primary" href="tel:112" id="btn-112">${ICON.phone}Call 112</a>` +
-        (stuck ? `<button type="button" class="btn" id="btn-map">${document.body.dataset.showMap ? "Hide map" : "Show map"}</button>` : "");
-    } else if (routed && c.live) {
-      actions = seg();
-    } else if (routed) {
-      actions = `<button type="button" class="btn primary" id="btn-steps" aria-expanded="${state.steps}">${state.steps ? "Hide the steps" : "Walk the route"}</button>`;
+    if (state.picking) {
+      actions = `<button type="button" class="btn on" id="btn-home" aria-pressed="true">Cancel</button>`;
+    } else if (c.kind === "outside") {
+      actions = `<button type="button" class="btn primary wide" id="btn-home" aria-pressed="false">Pick a point on the map</button>`;
+    } else {
+      if (stuck || c.kind === "refuge") {
+        actions = `<a class="btn primary" href="tel:112" id="btn-112">${ICON.phone}Call 112</a>` +
+          (stuck ? `<button type="button" class="btn" id="btn-map">${document.body.dataset.showMap ? "Hide map" : "Show map"}</button>` : "");
+      } else if (routed) {
+        actions = seg();
+        if (!c.live) actions += `<button type="button" class="btn" id="btn-steps" aria-expanded="${state.steps}">${state.steps ? "Hide the steps" : "Show the steps"}</button>`;
+      }
+      if (!c.live) actions += `<button type="button" class="btn" id="btn-home" aria-pressed="false">Change home</button>`;
     }
-    if (!c.live) actions += `<button type="button" class="btn${state.picking ? " on" : ""}" id="btn-home" aria-pressed="${state.picking}">${state.picking ? "Cancel" : "Change home"}</button>`;
     $("actions").innerHTML = actions;
 
     const steps = $("steps");
-    steps.hidden = !(state.steps && routed && !c.live);
+    steps.hidden = !(state.steps && routed && !c.live && !state.picking);
     if (!steps.hidden) {
       steps.innerHTML = `<h3>From ${esc(c.street || "home")} to ${esc(c.destination || "safe ground")}</h3><ol>` +
         c.names.map((name) => `<li class="${c.bottleneck && c.bottleneck.name === name ? "first" : ""}"><b>${esc(name)}</b></li>`).join("") +
-        `</ol><div class="seg">${seg()}</div>`;
+        `</ol>`;
     }
 
     $("map-hint").hidden = !state.picking;
+    legend(c);
     updateMap(c);
+  }
+
+  // One line under the map, only for what the map shows right now. Colours are the map's tokens.
+  function legend(c) {
+    const box = $("map-legend");
+    const chip = (cls, text) => `<span><i class="${cls}"></i>${text}</span>`;
+    if (c.kind === "outside") { box.innerHTML = ""; return; }
+    const route = c.coords.length > 1 && !state.picking;
+    let html = route ? chip("ln route", "Your route") : "";
+    if (!c.live) {
+      html += chip("ln later", "Will be cut by the flood") + chip("ln never", "Does not flood");
+    } else {
+      html += chip("ln closed", "Road closed") + chip("ln soon", "Closes soon") + chip("ln later", "Closes later") +
+        chip("sw water", "Flooded") + chip("sw safe", "Safe ground");
+    }
+    box.innerHTML = html;
   }
 
   // ---------- map ----------
@@ -272,50 +321,104 @@
     if (text) d.textContent = text;
     return d;
   }
-  function addMarker(lonlat, node, anchor, offset) {
-    state.markers.push(new maplibregl.Marker({ element: node, anchor: anchor || "center", offset: offset || [0, 0] })
-      .setLngLat(lonlat).addTo(state.map));
+
+  // A label for a road of the route: its name and when it closes, from the plan.
+  function roadLabel(c, ed, t, strong) {
+    const plan = state.plan, e = plan.e, n = plan.n;
+    const name = plan.streets[e.street[ed]] || (strong ? "Closes first" : "");
+    const d = el("maplbl road" + (strong ? " strong" : ""));
+    if (name) d.appendChild(el("", name));
+    d.appendChild(el("when", c.live ? `closes ${c.at(t)}` : `closes ${dur(t)} after the breach`));
+    return { lonlat: [(n.lon[e.u[ed]] + n.lon[e.v[ed]]) / 2, (n.lat[e.u[ed]] + n.lat[e.v[ed]]) / 2], node: d };
+  }
+
+  // The roads of the route that the flood will cut, earliest first, one per street.
+  function closingRoads(c) {
+    const plan = state.plan, seen = new Map();
+    for (const ed of c.edges) {
+      const t = plan.closeOf(ed);
+      if (t === null || (c.live && t <= c.t)) continue;
+      const street = plan.e.street[ed];
+      if (!seen.has(street) || t < seen.get(street).t) seen.set(street, { ed, t });
+    }
+    return [...seen.values()].sort((x, y) => x.t - y.t);
   }
 
   function updateMap(c) {
     const map = state.map;
     if (!map || !state.layers) return;
-    const plan = state.plan;
-    const showRoute = c.coords.length > 1 && !state.picking;
+    const outside = state.outside;
+    const showRoute = c.coords.length > 1 && !state.picking && !outside;
     state.layers.setTime(c.t);
     state.layers.setRoute(showRoute ? c.coords : [], c.target && c.target.out);
 
-    for (const m of state.markers) m.remove();
-    state.markers = [];
-    addMarker(c.lonlat, el("mk sq home-dot"));
-    addMarker(c.lonlat, el("maplbl strong", c.live ? "You" : "Home"), "top", [0, 12]);
-    if (showRoute) {
-      const end = c.coords[c.coords.length - 1];
-      addMarker(end, el("mk dest" + (c.target.out ? "" : " refuge")));
-      addMarker(end, el("maplbl", c.destination || (c.target.out ? "Safe ground" : "High ground")), "top", [0, 12]);
-      if (c.bottleneck && (!c.live || c.bottleneck.t > c.t)) {
-        const e = plan.e, n = plan.n, ed = c.bottleneck.edge;
-        const mid = [(n.lon[e.u[ed]] + n.lon[e.v[ed]]) / 2, (n.lat[e.u[ed]] + n.lat[e.v[ed]]) / 2];
-        const name = c.bottleneck.name || "Closes first";
-        addMarker(mid, el("maplbl strong", c.live ? `${name} ${c.at(c.bottleneck.t)}` : name), "bottom", [0, -8]);
-      }
-    }
-
-    const fitKey = [state.node, state.profile, c.kind, state.picking, document.body.dataset.showMap || ""].join("|");
+    const fitKey = [state.node, state.profile, c.kind, state.picking, outside, document.body.dataset.showMap || ""].join("|");
     if (fitKey !== state.fitKey) {
       state.fitKey = fitKey;
       map.resize();
-      if (state.picking) {
+      if (outside) {
+        map.fitBounds(state.plan.bounds(), { padding: 12, animate: false });
+      } else if (state.picking) {
         map.easeTo({ center: c.lonlat, zoom: 12.5, duration: 0 });
       } else if (showRoute) {
         const xs = c.coords.map((p) => p[0]), ys = c.coords.map((p) => p[1]);
         map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]],
-          { padding: { top: 44, bottom: 44, left: 44, right: 44 }, maxZoom: 15.5, animate: false });
+          { padding: { top: 56, bottom: 44, left: 80, right: 80 }, maxZoom: 15.5, animate: false });
       } else {
         map.easeTo({ center: c.lonlat, zoom: 13.5, duration: 0 });
       }
     }
+
+    for (const m of state.markers) m.remove();
+    state.markers = [];
+    state.boxes = [];
+    if (!outside) {
+      placeLabel(c.lonlat, el("mk sq home-dot"), [["center", [0, 0]]], true);
+      placeLabel(c.lonlat, el("maplbl strong", c.live ? "You" : "Home"), [["top", [0, 12]]], true);
+    }
+    if (showRoute) {
+      const end = c.coords[c.coords.length - 1];
+      placeLabel(end, el("mk dest" + (c.target.out ? "" : " refuge")), [["center", [0, 0]]], true);
+      // road labels where there is room: the first road to close always, before the name of the
+      // destination (the sign above already names it); the others only where they fit
+      const around = [["bottom", [0, -8]], ["top", [0, 8]], ["left", [12, 0]], ["right", [-12, 0]],
+        ["bottom-left", [6, -6]], ["bottom-right", [-6, -6]], ["top-left", [6, 6]], ["top-right", [-6, 6]]];
+      const roads = c.bottleneck && (!c.live || c.bottleneck.t > c.t) ? closingRoads(c) : [];
+      const first = roads.findIndex((r) => r.ed === c.bottleneck.edge);
+      if (first > 0) roads.unshift(roads.splice(first, 1)[0]);
+      roads.slice(0, c.live ? 1 : 4).forEach((r, i) => {
+        const lbl = roadLabel(c, r.ed, r.t, i === 0);
+        placeLabel(lbl.lonlat, lbl.node, around, i === 0);
+        if (i === 0) placeLabel(end, el("maplbl", c.destination || (c.target.out ? "Safe ground" : "High ground")),
+          [["top", [0, 12]], ["bottom", [0, -12]], ["left", [12, 0]], ["right", [-12, 0]]], false);
+      });
+      if (!roads.length) placeLabel(end, el("maplbl", c.destination || (c.target.out ? "Safe ground" : "High ground")),
+        [["top", [0, 12]], ["bottom", [0, -12]], ["left", [12, 0]], ["right", [-12, 0]]], true);
+    }
     updatePosition();
+  }
+
+  // Adds a marker at the first anchor where it fits inside the map without covering another
+  // label. `must`: keep it even when nothing fits, where it covers the least.
+  function placeLabel(lonlat, node, tries, must) {
+    const map = state.map;
+    const box = map.getContainer().getBoundingClientRect();
+    const overlap = (r, b) => Math.max(0, Math.min(r.right, b.right) - Math.max(r.left, b.left)) *
+      Math.max(0, Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top));
+    let fallback = null;
+    for (const [anchor, offset] of tries) {
+      const m = new maplibregl.Marker({ element: node, anchor, offset }).setLngLat(lonlat).addTo(map);
+      const r = node.getBoundingClientRect();
+      // area outside the map counts as covered
+      const cost = r.width * r.height - overlap(r, box) + state.boxes.reduce((sum, b) => sum + overlap(r, b), 0);
+      if (cost <= 0) { state.markers.push(m); state.boxes.push(r); return; }
+      m.remove();
+      if (must && (!fallback || cost < fallback.cost)) fallback = { anchor, offset, cost };
+    }
+    if (fallback) {
+      state.markers.push(new maplibregl.Marker({ element: node, anchor: fallback.anchor, offset: fallback.offset }).setLngLat(lonlat).addTo(map));
+      state.boxes.push(node.getBoundingClientRect());
+    }
   }
 
   // ---------- position (device GNSS, never sent) ----------
@@ -323,6 +426,15 @@
     const plan = state.plan;
     const map = state.map;
     if (!plan || !map || state.node < 0) return;
+    if (state.outside) {
+      // no home inside the plan: the position is shown only from a GNSS fix inside it
+      if (state.meMarker) state.meMarker.getElement().classList.add("sim");
+      if (!state.fix || plan.nearest(state.fix[1], state.fix[0], 1).metres > FAR_AWAY_M) {
+        $("pos-status").textContent = "Your home is outside this plan";
+        $("pos-status").dataset.mode = "home";
+        return;
+      }
+    }
     let pos = null;
     if (state.fix) {
       const near = plan.nearest(state.fix[1], state.fix[0], 1);
@@ -373,9 +485,14 @@
     }
     render(true);
   }
+  function isOutside(pos) {
+    return state.plan.nearest(pos.lat, pos.lon).metres > FAR_AWAY_M;
+  }
   function setHome(pos) {
     state.home = pos;
-    store.set("bc.home", `${pos.lat.toFixed(5)},${pos.lon.toFixed(5)}`);
+    state.outside = isOutside(pos);
+    // a point outside the plan is not kept as the home
+    if (!state.outside) store.set("bc.home", `${pos.lat.toFixed(5)},${pos.lon.toFixed(5)}`);
     // the address no longer names the place on screen
     const q = new URLSearchParams(location.search);
     if (q.has("case") || q.has("lat")) {
@@ -394,6 +511,40 @@
     for (const [k, v] of Object.entries(changes)) { if (v === null) q.delete(k); else q.set(k, String(v)); }
     location.search = q.toString();
   }
+  // Before the breach: the plan as it stands, every street with its time to leave if the dam
+  // fails. After the breach: the event replayed from a chosen moment.
+  function setSheetMoment(before) {
+    state.sheetBefore = before;
+    $("btn-before").setAttribute("aria-pressed", String(before));
+    $("btn-after").setAttribute("aria-pressed", String(!before));
+    $("btn-before").classList.toggle("on", before);
+    $("btn-after").classList.toggle("on", !before);
+    $("time-box").hidden = before;
+    $("btn-time").hidden = before;
+    const plan = state.plan;
+    const shown = CASE && new URLSearchParams(location.search).get("case") === CASE.id ? CASE : null;
+    const same = (a, b) => a && b && a.lat === b.lat && a.lon === b.lon;
+    // before the breach a place has no moment yet: one row per place, named by its street
+    const list = before ? CASES.filter((c, i) => CASES.findIndex((d) => same(c, d)) === i) : CASES;
+    $("case-list").innerHTML = list.map((c) => `<button type="button" class="case${(before ? same(shown, c) : shown === c) ? " on" : ""}" data-case="${esc(c.id)}">` +
+      (before ? `<b>${esc(c.place)}</b>` : `<b>${esc(c.title)}</b><span>${esc(c.place)}, ${esc(plan.dayClock(c.t))}</span>`) + `</button>`).join("");
+  }
+  // The app itself switches between before and after without loading again (for a picked point).
+  function useMoment(before) {
+    if (before === !state.clock) return;
+    const q = new URLSearchParams(location.search);
+    if (before) {
+      state.clock = null;
+      q.set("event", "0");
+      q.delete("t");
+    } else {
+      const t = Number($("time-range").value);
+      state.clock = clockFrom(t);
+      q.delete("event");
+      q.set("t", String(t));
+    }
+    history.replaceState(null, "", `${location.pathname}?${q}`);
+  }
   function openPlaces() {
     const plan = state.plan;
     const now = state.clock ? Math.round(state.clock() / 300) * 300 : REPLAY_T0_S;
@@ -403,8 +554,7 @@
     const label = () => { $("time-label").textContent = `${BC.fmtT(Number(range.value))}, ${plan.dayClock(Number(range.value))}`; };
     range.oninput = label;
     label();
-    $("case-list").innerHTML = CASES.map((c) => `<button type="button" class="case${CASE && CASE.id === c.id ? " on" : ""}" data-case="${esc(c.id)}">` +
-      `<b>${esc(c.title)}</b><span>${esc(c.place)}, ${esc(plan.dayClock(c.t))}</span></button>`).join("");
+    setSheetMoment(!state.clock);
     $("places").hidden = false;
   }
 
@@ -413,10 +563,12 @@
     if (!b) return;
     if (b.id === "btn-places") return openPlaces();
     if (b.id === "places-close") { $("places").hidden = true; return; }
-    if (b.dataset.case) return go({ case: b.dataset.case, t: null, lat: null, lon: null, event: null });
+    if (b.id === "btn-before" || b.id === "btn-after") return setSheetMoment(b.id === "btn-before");
+    if (b.dataset.case) return go({ case: b.dataset.case, t: null, lat: null, lon: null, event: state.sheetBefore ? 0 : null });
     if (b.id === "btn-time") return go({ t: $("time-range").value, event: null });
     if (b.id === "btn-pick") {
       $("places").hidden = true;
+      useMoment(state.sheetBefore);
       state.picking = true;
       document.body.dataset.showMap = "1";
       render();
@@ -451,6 +603,7 @@
     state.profile = "";
     await usePlan(wanted);
     const plan = state.plan;
+    state.outside = isOutside(state.home);
     state.clock = makeClock(plan);
     $("dam-name").textContent = "Kakhovka dam";
     $("badge-hindcast").hidden = false;

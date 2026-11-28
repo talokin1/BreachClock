@@ -228,6 +228,71 @@ def test_light_theme_even_on_a_dark_device(browser, web_server):
         ctx.close()
 
 
+def test_ranking_is_sorted_by_the_deadline_it_shows(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?t=0")
+    try:
+        streets = json.loads((DATA / "car" / "streets.json").read_text("utf-8"))
+        key = lambda r: r["deadline_earliest_s"] if r["deadline_earliest_s"] is not None else float("inf")
+        expected = sorted(streets, key=key)[:10]
+        rows = page.query_selector_all("#ranking tbody tr")
+        shown = [r.query_selector("td").text_content().strip() for r in rows]
+        # road references are shown as "Road M-14", the name itself unchanged
+        assert [s.removeprefix("Road ") for s in shown] == [r["street"] for r in expected]
+        assert any(s.startswith("Road ") for s in shown)
+        # clicking a row selects a point of that street
+        rows[0].click()
+        card = page.evaluate("BreachClockConsole.card()")
+        assert card["street"] == expected[0]["street"]
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_legend_names_roads_by_closing_time(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?t=0")
+    try:
+        legend = page.text_content(".legend")
+        for entry in ("Closed", "Closes within 3 h", "Will close later", "Never floods", "High ground", "Rivers and lakes"):
+            assert entry in legend
+        assert not page.is_visible(".legend .lg-alert")
+        go_live_and_confirm(page)
+        set_time(page, 900)
+        assert page.is_visible(".legend .lg-alert")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_street_card_names_the_zone_only(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=highground")
+    try:
+        text = page.text_content("#street-card")
+        assert "Planned zone" in text
+        assert "a road out is open" not in text and "cut off" not in text
+        assert "Water arrives" not in text
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_confirmed_report_is_shown_on_the_map_and_in_view(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server)
+    try:
+        go_live_and_confirm(page)
+        set_time(page, REPORT_T)
+        page.click("[data-confirm-report='R1']")
+        page.wait_for_timeout(1000)
+        result = page.text_content("#report-result")
+        assert REPORT["before_report"]["leave_by_local"] in result
+        assert REPORT["after_report"]["leave_by_local"] in result
+        box = page.query_selector("#report-result").bounding_box()
+        assert 0 <= box["y"] and box["y"] + box["height"] <= 900
+        assert page.evaluate("BreachClockConsole.card()") is not None
+        assert not errors
+    finally:
+        ctx.close()
+
+
 def test_example_place_opens_from_the_address_and_from_the_list(browser, web_server):
     ctx, page, errors = open_console(browser, web_server, "?case=kherson")
     try:

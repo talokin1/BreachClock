@@ -42,7 +42,8 @@
   --water-ink: #2f5d8a;
   --river: #4f7cac;
   --road: #8f9193;
-  --road-never: #b9bbbc;
+  --road-later: #8a6a45;  /* a road the flood will cut, not soon: caution, quieter than --soon-ink */
+  --road-never: #cbcdce;  /* a road that never floods */
   --route-casing: #ffffff;
   --node-fill: #ffffff;
 }
@@ -64,7 +65,8 @@
   --water-ink: #a9c6e2;
   --river: #5b8dbd;
   --road: #6b6b69;
-  --road-never: #3d3d3c;
+  --road-later: #a8875c;
+  --road-never: #383837;
   --route-casing: #121212;
   --node-fill: #f0f0ee;
 }

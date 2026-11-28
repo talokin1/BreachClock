@@ -6,8 +6,8 @@
   <meta name="description" content="BreachClock. Dam breach plans that tell every street when to leave and which road to take. Works offline.">
   <title>BreachClock</title>
   <link rel="icon" href="citizen/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="shared/tokens.css?v=6">
-  <link rel="stylesheet" href="home.css?v=6">
+  <link rel="stylesheet" href="shared/tokens.css?v=8">
+  <link rel="stylesheet" href="home.css?v=8">
 </head>
 <body>
   <header class="top">
@@ -15,6 +15,7 @@
     <nav>
       <a href="#cases">Choose a street</a>
       <a href="#how">How it works</a>
+      <a href="#who">Who it is for</a>
       <a href="#try">What to try</a>
       <a href="https://github.com/talokin1/BreachClock">GitHub</a>
     </nav>
@@ -23,6 +24,7 @@
   <main>
     <section class="hero">
       <div class="pitch">
+        <span class="tag" id="hindcast-tag">HINDCAST 2023</span>
         <h1>When a dam fails, every street gets a time to leave and a road to take.</h1>
         <p class="lead">A flood map tells you when your house goes under water. It does not tell you that the only
           road out closes hours earlier. BreachClock gives each street a departure deadline and a route, drafts
@@ -33,12 +35,34 @@
           <a class="btn" id="open-citizen" href="citizen/">
             <b>Open resident app</b><span>Best on a phone. Works in airplane mode after the first visit</span></a>
         </div>
+        <div class="before" id="before-breach">
+          <b>Before the breach: which roads will the flood cut?</b>
+          <span class="go"><a href="citizen/?event=0&amp;case=oleshky">Resident app</a><a href="console/?case=oleshky&amp;t=0">Console</a></span>
+        </div>
       </div>
 
       <figure class="phone" aria-label="Resident app, live preview">
         <div class="screen"><iframe id="preview" title="Resident app preview" src="citizen/" loading="lazy"></iframe></div>
         <figcaption>A street in Oleshky, 9 h 35 min after the Kakhovka dam breach. Hindcast of 2023</figcaption>
       </figure>
+    </section>
+
+    <section class="story" id="story">
+      <p>Kakhovka dam, 6 June 2023, breach at 02:50 Kyiv time. BreachClock replays it street by street.</p>
+    </section>
+
+    <section class="space" id="space" aria-labelledby="space-h">
+      <h2 id="space-h">EU space data inside</h2>
+      <div class="space-items">
+        <a href="console/?t=28800"><b>Copernicus Sentinel</b>
+          <span>Terrain and imagery under the flood model. A new scene over the dam triggers a recompute.</span></a>
+        <a href="console/?mode=live&amp;t=23400"><b>Galileo EWSS</b>
+          <span>A 122-bit alert draft for each town, ready for an officer to approve.</span></a>
+        <a href="console/?mode=live&amp;t=25200"><b>Galileo OSNMA</b>
+          <span>A field report's position is authenticated before it changes the routes.</span></a>
+        <a href="citizen/"><b>Galileo positioning</b>
+          <span>The phone finds its street and its way out offline.</span></a>
+      </div>
     </section>
 
     <section class="band" id="cases">
@@ -69,6 +93,18 @@
       </ol>
     </section>
 
+    <section class="band" id="who">
+      <h2>Who it is for</h2>
+      <div class="who">
+        <div><h3>Dam operators</h3>
+          <p>A breach emergency plan with a deadline and a route for every street, updated with each Sentinel scene.</p></div>
+        <div><h3>Civil protection</h3>
+          <p>Zones, alert drafts to approve, and a drill mode for exercises.</p></div>
+        <div><h3>Residents</h3>
+          <p>A free plan on the phone that works offline.</p></div>
+      </div>
+    </section>
+
     <section class="band" id="try">
       <h2>What to try</h2>
       <div class="try">
@@ -76,14 +112,14 @@
           <span>Water moves down the Dnipro, roads close one by one, the officer confirms the breach, alert drafts appear and a field report changes the routes.</span></a>
         <a href="console/?t=28800"><b>Click any street</b>
           <span>Its deadline, the road that is still open at that hour, and the road that closes first.</span></a>
-        <a href="console/?mode=live&amp;t=23400"><b>Alerts for Kherson, Oleshky and Hola Prystan</b>
-          <span>122-bit messages for the Galileo warning service, with the area each one covers.</span></a>
+        <a href="console/?mode=live&amp;t=23400"><b>Confirm the breach, get alerts per town</b>
+          <span>Press Confirm the breach: drafts for Kherson, Oleshky and Hola Prystan appear with their 122-bit Galileo EWSS message and the area each one covers.</span></a>
         <a href="console/?mode=drill&amp;t=23400"><b>Console in drill mode</b>
           <span>The same screen for exercises, with the EXERCISE banner always visible.</span></a>
         <a href="citizen/"><b>Resident app, 23 minutes left</b>
           <span>Minutes left, the deadline, where to go and which road closes first.</span></a>
-        <a href="citizen/?event=0"><b>Resident app before an event</b>
-          <span>How much time this street would have, and the way out to rehearse.</span></a>
+        <a href="citizen/?event=0"><b>Plan before an event</b>
+          <span>Roads that will close and when, roads that stay open, the way out.</span></a>
         <a href="citizen/?t=40000"><b>Resident app after the roads close</b>
           <span>No safe road is left, so the app says to go up and wait for rescue.</span></a>
         <a href="console/?profile=walk&amp;t=28800"><b>The same plan on foot</b>
@@ -98,7 +134,7 @@
     <a href="https://github.com/talokin1/BreachClock">Source and attribution</a>
   </footer>
 
-  <script src="shared/cases.js?v=6"></script>
+  <script src="shared/cases.js?v=8"></script>
   <script>
     document.getElementById("case-grid").innerHTML = (window.BC_CASES || []).map(function (c) {
       return '<div class="case" data-case="' + c.id + '"><span class="kind k-' + c.kind + '"></span><b>' + c.title + '</b>' +

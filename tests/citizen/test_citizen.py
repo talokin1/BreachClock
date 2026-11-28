@@ -34,6 +34,11 @@ def open_app(browser, web_server, geolocation=None, query=LIVE, **extra):
     return ctx, page
 
 
+def text(page, selector):
+    """Text of an element as a reader sees it: durations are joined with no-break spaces."""
+    return page.text_content(selector).replace("\u00a0", " ").strip()
+
+
 def go_offline_and_reload(ctx, page):
     page.wait_for_selector("body[data-offline-ready='1']", timeout=60000)
     # make sure the service worker controls the page before cutting the network
@@ -69,7 +74,7 @@ def test_ac_11_2_card_shows_deadline_exit_road_and_first_closing_road(browser, w
         assert page.text_content("#card-left").strip() == "23min"
         assert page.text_content("#card-dest").strip()
         assert page.text_content("#card-via").strip()
-        first = page.text_content("#card-first")
+        first = text(page, "#card-first")
         assert "closes at 13:04" in first and "in 39 min" in first
         assert "Earliest of 9 scenarios" in page.text_content("#card-range")
         assert page.is_visible("#badge-hindcast") and "hindcast 2023" in page.text_content("#badge-hindcast")
@@ -235,5 +240,110 @@ def test_places_sheet_switches_place_time_and_lets_pick_a_point(browser, web_ser
         page.click("#btn-time")
         page.wait_for_selector("body[data-ready='1']", timeout=60000)
         assert "t=7200" in page.url and page.text_content("#band-clock").strip() == "04:50"
+    finally:
+        ctx.close()
+
+
+def test_far_point_is_outside_the_plan_not_safe(browser, web_server):
+    ctx, page = open_app(browser, web_server, query="?lat=50.45&lon=30.52")
+    try:
+        assert page.get_attribute("body", "data-kind") == "outside"
+        assert "outside the plan" in text(page, "#card")
+        assert not page.is_visible("#band")
+        assert page.is_visible("#btn-home") and text(page, "#btn-home") == "Pick a point on the map"
+        assert page.evaluate("localStorage.getItem('bc.home')") is None
+    finally:
+        ctx.close()
+
+
+def test_band_names_the_deadline_while_more_than_an_hour_is_left(browser, web_server):
+    ctx, page = open_app(browser, web_server, query="?t=0")
+    try:
+        assert text(page, "#card-headline") == "Leave by 12:48"
+        assert text(page, "#band-text") == "Dam failure. Leave by 12:48"
+    finally:
+        ctx.close()
+    ctx, page = open_app(browser, web_server)  # 23 min left
+    try:
+        assert text(page, "#band-text") == "Dam failure. Leave now."
+    finally:
+        ctx.close()
+
+
+def test_before_the_breach_explains_a_first_road_that_closes_before_the_deadline(browser, web_server):
+    ctx, page = open_app(browser, web_server, query="?event=0&case=highground")
+    try:
+        assert text(page, "#card-left") == "34h37min"
+        assert "After 19 h 36 min this road is gone" in text(page, "#card-gone")
+        legend = text(page, "#map-legend")
+        assert "Will be cut by the flood" in legend and "Does not flood" in legend
+        # the first road to close is labelled on the map with its closing time from the plan
+        labels = [x.replace("\u00a0", " ") for x in page.locator(".maplbl.road").all_text_contents()]
+        assert any("closes 19 h 36 min after the breach" in x for x in labels)
+    finally:
+        ctx.close()
+    ctx, page = open_app(browser, web_server, query="?event=0&case=oleshky")
+    try:
+        assert not page.query_selector("#card-gone")  # its first road closes after the deadline
+    finally:
+        ctx.close()
+
+
+def test_places_sheet_before_the_breach_keeps_the_app_before_the_breach(browser, web_server):
+    ctx, page = open_app(browser, web_server, query="?event=0")
+    try:
+        page.click("#btn-places")
+        assert page.get_attribute("#btn-before", "aria-pressed") == "true"
+        assert not page.is_visible("#time-range") and not page.is_visible("#btn-time")
+        page.click("#case-list .case[data-case='kherson']")
+        page.wait_for_selector("body[data-ready='1'][data-map-ready='1']", timeout=60000)
+        assert "event=0" in page.url and page.get_attribute("body", "data-state") == "calm"
+
+        page.click("#btn-places")
+        page.click("#btn-pick")
+        assert text(page, "#card-headline") == "Tap your street on the map" and text(page, "#actions") == "Cancel"
+        page.click("#map", position={"x": 150, "y": 120})
+        assert "event=0" in page.url and page.get_attribute("body", "data-state") == "calm"
+
+        page.click("#btn-places")
+        page.click("#btn-after")
+        assert page.is_visible("#time-range") and page.is_visible("#btn-time")
+        assert page.get_attribute("#btn-after", "aria-pressed") == "true"
+    finally:
+        ctx.close()
+
+
+def test_live_map_has_a_legend_and_the_first_road_label_has_a_clock_time(browser, web_server):
+    ctx, page = open_app(browser, web_server)
+    try:
+        legend = text(page, "#map-legend")
+        for chip in ("Your route", "Road closed", "Closes soon", "Flooded", "Safe ground"):
+            assert chip in legend
+        labels = page.locator(".maplbl.road").all_text_contents()
+        assert any("closes 13:04" in x for x in labels)
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("case_id", [c for c, k in CASES if k == "leave"])
+def test_example_place_title_says_the_minutes_the_app_shows(browser, web_server, case_id):
+    """The title of an example place never rounds: its minutes or hours equal the big timer."""
+    import re
+    words = {"Half an hour": "30 minutes", "Two hours": "2 hours"}
+    title = re.search(r'id: "%s".*?title: "([^"]+)"' % case_id, CASES_JS, flags=16).group(1)
+    for k, v in words.items():
+        title = title.replace(k, v)
+    ctx, page = open_app(browser, web_server, query=f"?case={case_id}")
+    try:
+        shown = text(page, "#card-left")
+        m = re.search(r"(\d+) minutes", title)
+        h = re.search(r"(\d+) hours", title)
+        if m:
+            assert shown == f"{m.group(1)}min", (title, shown)
+        elif h:
+            assert shown == f"{h.group(1)}h", (title, shown)
+        km = re.search(r"([\d.]+) km", title)
+        if km:
+            assert f"{km.group(1)} km" in text(page, "#card")
     finally:
         ctx.close()

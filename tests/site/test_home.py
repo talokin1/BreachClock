@@ -26,6 +26,20 @@ def test_home_links_to_both_apps_and_keeps_the_licence_line(browser, web_server)
         assert len(cards) >= 10
         assert page.get_attribute("#case-grid .case[data-case='safe'] a", "href") == "citizen/?case=safe"
 
+        # hindcast label, EU space strip, who it is for, and the entry before the breach
+        assert page.text_content("#hindcast-tag").strip() == "HINDCAST 2023"
+        space = page.text_content("#space")
+        for name in ("Copernicus Sentinel", "Galileo EWSS", "Galileo OSNMA", "Galileo positioning"):
+            assert name in space, name
+        assert len(page.query_selector_all("#space a[href]")) == 4
+        who = page.text_content("#who")
+        for name in ("Dam operators", "Civil protection", "Residents"):
+            assert name in who, name
+        before = page.eval_on_selector_all("#before-breach a", "els => els.map(a => a.getAttribute('href'))")
+        assert before == ["citizen/?event=0&case=oleshky", "console/?case=oleshky&t=0"]
+        assert "Confirm the breach, get alerts per town" in page.text_content("#try")
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
         # every internal link points at a page that exists
         hrefs = page.eval_on_selector_all("a[href]", "els => els.map(a => a.getAttribute('href'))")
         internal = [h for h in hrefs if not h.startswith(("http", "#"))]
@@ -42,12 +56,22 @@ def test_home_links_to_both_apps_and_keeps_the_licence_line(browser, web_server)
         ctx.close()
 
 
-def test_home_on_a_phone_hides_the_preview_and_opens_the_app(browser, web_server):
+def test_home_on_a_phone_shows_the_hindcast_and_the_preview_and_opens_the_app(browser, web_server):
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
     page = ctx.new_page()
     try:
         page.goto(f"{web_server}/")
-        assert not page.is_visible(".phone")
+        # the hindcast label is the first thing above the headline
+        assert page.is_visible("#hindcast-tag")
+        assert page.text_content("#hindcast-tag").strip() == "HINDCAST 2023"
+        assert page.evaluate("document.querySelector('#hindcast-tag').getBoundingClientRect().bottom < 844")
+        assert page.is_visible("#story")
+        assert "6 June 2023" in page.text_content("#story")
+        # the live preview sits below the buttons, with its caption
+        assert page.is_visible(".phone") and page.is_visible(".phone figcaption")
+        assert "Hindcast of 2023" in page.text_content(".phone figcaption")
+        assert page.evaluate("document.querySelector('.phone').getBoundingClientRect().top"
+                             " >= document.querySelector('.cta').getBoundingClientRect().bottom")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         page.click("#open-citizen")
         page.wait_for_selector("body[data-ready='1']", timeout=60000)

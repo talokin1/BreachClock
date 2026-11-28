@@ -15,12 +15,15 @@
   const pad = (n) => String(n).padStart(2, "0");
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  // "1 h 16 min", "48 min". Rounded DOWN, never shows more time than there is.
+  // "1 h 16 min", "23 h", "48 min", joined with no-break spaces so a duration never wraps.
+  // Rounded DOWN, never shows more time than there is.
+  const NBSP = " ";
   function fmtDuration(s) {
     if (s === null || s === undefined) return "";
     const m = Math.floor(Math.max(0, s) / 60);
     const h = Math.floor(m / 60);
-    return h > 0 ? `${h} h ${m % 60} min` : `${m % 60} min`;
+    if (h === 0) return `${m}${NBSP}min`;
+    return m % 60 === 0 ? `${h}${NBSP}h` : `${h}${NBSP}h${NBSP}${m % 60}${NBSP}min`;
   }
   // "T+1:16"
   function fmtT(s) {
@@ -233,7 +236,7 @@
         rangeHigh: n.range_high[i],
         depth: n.water_depth[i],
         zone: n.zone[i],
-        path: [], coords: [], target: null, bottleneck: null, via: "", names: [], lengthM: 0, travelS: 0,
+        path: [], edges: [], coords: [], target: null, bottleneck: null, via: "", names: [], lengthM: 0, travelS: 0,
       };
       if (n.safe[i]) return { ...base, kind: "safe" };
       // No deadline and dry ground: the street itself is not in danger.
@@ -247,9 +250,10 @@
       for (let cur = target.node; cur >= 0; cur = search.prev[cur]) path.push(cur);
       path.reverse();
       let bottleneck = null, lengthM = 0;
-      const names = [];
+      const names = [], edges = [];
       for (let k = 1; k < path.length; k++) {
         const ed = search.prevEdge[path[k]];
+        edges.push(ed);
         const closes = this.closeOf(ed);
         const name = this.streets[this.e.street[ed]] || "";
         if (closes !== null && (bottleneck === null || closes < bottleneck.t)) bottleneck = { t: closes, name, edge: ed };
@@ -260,7 +264,7 @@
       if (!target.out) kind = "refuge";
       else kind = base.deadline !== null && base.deadline > now ? "leave" : "last";
       return {
-        ...base, kind, target, path, bottleneck, names, lengthM,
+        ...base, kind, target, path, edges, bottleneck, names, lengthM,
         via: names[names.length - 1] || "",
         travelS: target.arrive - now,
         destination: this.streetOf(target.node),
@@ -449,17 +453,50 @@
     map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "square", "line-join": "round" },
       paint: { "line-color": ["case", ["==", ["get", "out"], 1], v("--way-ink"), v("--ink")], "line-width": 6 } });
 
-    let last = null;
-    function setTime(t, soonS) {
-      // before an event (t === null) nothing is closed and no flood is drawn
+    // Roads. Before an event (t === null) nothing is closed: a road the flood will cut is
+    // --road-later, a road that never floods is --road-never. During an event a closed road is a
+    // red dash, a road that closes within soonS is --soon-ink, one that closes later --road-later.
+    // Restyling the whole network sends it to the GeoJSON worker again, so it happens at most once
+    // per 5-minute step, and never while the previous restyle is still being built: the latest
+    // request waits for it (coalesced, not queued).
+    function applyRoads(t, soonS) {
+      const c = ["get", "c"];
       const now = t === null ? -1 : t;
-      const closed = ["all", [">=", ["get", "c"], 0], ["<=", ["get", "c"], now]];
+      const closed = ["all", [">=", c, 0], ["<=", c, now]];
       map.setFilter("roads-closed", closed);
       map.setFilter("roads", ["!", closed]);
-      map.setPaintProperty("roads", "line-color", ["case",
-        ["<", ["get", "c"], 0], v("--road-never"),
-        ["<=", ["get", "c"], now + (soonS || 1800)], v("--soon-ink"),
-        v("--road")]);
+      map.setPaintProperty("roads", "line-color", t === null
+        ? ["case", ["<", c, 0], v("--road-never"), v("--road-later")]
+        : ["case", ["<", c, 0], v("--road-never"), ["<=", c, now + (soonS || 1800)], v("--soon-ink"), v("--road-later")]);
+    }
+    let roadKey = null, busy = 0, pending = null, guard = 0;
+    function settle(run) {
+      if (busy !== run) return;
+      busy = 0;
+      clearTimeout(guard);
+      if (pending) { const p = pending; pending = null; roads(p.t, p.soonS, p.force); }
+    }
+    function roads(t, soonS, force) {
+      const key = `${t === null ? -1 : Math.floor(t / 300)}|${soonS || 1800}`;
+      if (!force && key === roadKey) return;
+      if (busy) { pending = { t, soonS, force: force || (pending && pending.force) }; return; }
+      roadKey = key;
+      applyRoads(t, soonS);
+      const run = busy = performance.now();
+      // done when the map is idle, or (while the flood canvas keeps it busy) when the roads
+      // tiles are built again after the next frame
+      map.once("idle", () => settle(run));
+      map.once("render", function poll() {
+        if (busy !== run) return;
+        if (map.isSourceLoaded("roads")) settle(run); else setTimeout(poll, 50);
+      });
+      guard = setTimeout(() => settle(run), 4000); // a map that does not draw (hidden tab)
+    }
+
+    let last = null;
+    // force: restyle the roads now for exactly this t (e.g. when a replay pauses)
+    function setTime(t, soonS, force) {
+      roads(t, soonS, force);
       const minute = t === null ? -1 : Math.floor(t / 60);
       if (minute !== last) {
         last = minute;

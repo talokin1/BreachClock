@@ -285,7 +285,6 @@ dl.kv dd { margin: 0; }
 .tick { bottom: -15px; }
 .maplbl.place { font-size: 14px; font-weight: 700; letter-spacing: 0.01em; }
 .maplbl.place.strong { font-weight: 800; }
-.hg { width: 9px; height: 9px; background: var(--ink); border: 1.5px solid var(--route-casing); transform: rotate(45deg); }
 .zone[data-zone="B1"] .zsq { background: transparent; border-color: var(--ink); }
 .zone[data-zone="B2"] .zsq { background: var(--ink); border-color: var(--ink); }
 #street-via { margin-top: 8px; }
@@ -295,3 +294,30 @@ dl.kv dd { margin: 0; }
 td.num, th.num { white-space: nowrap; }
 .sw.safe { background: color-mix(in srgb, var(--way-ink) 14%, var(--map-land)); }
 #cases { max-width: 190px; font-weight: 600; font-size: 13px; }
+
+/* ---------- roads by closing time, map marks, legend ---------- */
+.ln.later { border-color: var(--road-later); }
+.ln.never { border-color: var(--road-never); }
+.sw.water-fresh { background: var(--water-ink); }
+.ol { width: 16px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); }
+.ol.evac { border-color: var(--soon); border-width: 2.5px; }
+.lg-alert, .lg-evac { display: none !important; }
+body[data-alert-area="main"] .lg-alert,
+body[data-alert-area="evac"] .lg-alert,
+body[data-alert-area="evac"] .lg-evac { display: inline-flex !important; }
+/* high ground: a diamond, rotated inside the marker element */
+.hgw { width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; cursor: default; }
+.hg { width: 9px; height: 9px; background: var(--ink); border: 1.5px solid var(--route-casing); transform: rotate(45deg); box-sizing: content-box; }
+.hg.big { width: 12px; height: 12px; border-width: 2px; }
+.dm { width: 8px; height: 8px; margin: 0 4px; background: var(--ink); transform: rotate(45deg); }
+/* selected point: a ring, unlike the high-ground diamonds and the green square of the way out */
+.nd.sel { border-radius: 50%; width: 20px; height: 20px; background: var(--node-fill); border: 5px solid var(--ink); box-shadow: 0 0 0 2px var(--route-casing); }
+.nw { white-space: nowrap; }
+.two b .nw { display: inline; font-size: inherit; color: inherit; }
+#street-flood-note { margin-top: 8px; }
+.pf { white-space: nowrap; }
+
+@media (max-width: 1366px) {
+  .top { gap: 16px; }
+  #tcaption { display: none; }
+}
