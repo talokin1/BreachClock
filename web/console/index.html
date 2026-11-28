@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BreachClock Console</title>
+  <link rel="icon" href="../citizen/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../vendor/maplibre-gl/maplibre-gl.css">
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="plan">
+  <header class="top">
+    <div class="brand">BreachClock</div>
+    <div class="dam">
+      <b id="dam-name">Loading…</b>
+      <span id="badge-synthetic" hidden>synthetic demo data</span>
+      <span class="tag" id="badge-hindcast" hidden>HINDCAST 2023</span>
+    </div>
+    <nav class="modes" role="tablist" aria-label="Mode">
+      <button type="button" role="tab" data-mode="plan" class="mode active" id="mode-plan" aria-selected="true">Plan</button>
+      <button type="button" role="tab" data-mode="live" class="mode" id="mode-live" aria-selected="false">Live</button>
+      <button type="button" role="tab" data-mode="drill" class="mode" id="mode-drill" aria-selected="false">Drill</button>
+    </nav>
+    <label class="sel" id="scenario-wrap">Scenario
+      <select id="scenario"></select>
+    </label>
+    <div class="now">
+      <span id="tcaption">after breach</span>
+      <span id="tlabel"><b id="t-rel">T+0:00</b> <span id="t-clock"></span></span>
+      <span id="operator" hidden></span>
+    </div>
+  </header>
+
+  <div class="exercise" id="exercise-banner" hidden>EXERCISE. This is a drill, not a real event.</div>
+
+  <main class="layout">
+    <section class="mapcol">
+      <div class="mapbox">
+        <div id="map" aria-label="Map"></div>
+        <div class="legend">
+          <span><i class="sw water-all"></i>Water, all scenarios</span>
+          <span><i class="sw water-fast"></i>Fastest only</span>
+          <span><i class="ln closed"></i>Closed</span>
+          <span><i class="ln soon"></i>Closes within 30 min</span>
+          <span><i class="ln open"></i>Open</span>
+          <span><i class="ln route"></i>Route</span>
+        </div>
+      </div>
+      <div class="timebar">
+        <button type="button" id="play" aria-label="Play"></button>
+        <div class="tl">
+          <div class="ticks" id="ticks"></div>
+          <input type="range" id="slider" min="0" max="14400" step="60" value="0" aria-label="Time since breach">
+          <div class="axis" id="axis"></div>
+        </div>
+      </div>
+      <div class="attr">© Copernicus · © OpenStreetMap contributors<span id="synthetic-attr"> · SYNTHETIC demo data, not a model result</span></div>
+    </section>
+
+    <aside class="panel" id="panel"></aside>
+  </main>
+
+  <script src="../vendor/maplibre-gl/maplibre-gl.js"></script>
+  <script src="../shared/plan.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

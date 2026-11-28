@@ -1,0 +1,46 @@
+# Public product repository. Only the application goes here.
+# Development and agent material stays in the team repository.
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.claude/
+.agent/
+.agents/
+.codex/
+.cursor/
+.github/pull_request_template.md
+docs/
+research/
+pitch/
+notebooks/
+
+# secrets and local data
+.env
+.env.*
+!.env.example
+data/*
+!data/README.md
+*.SAFE/
+*.zip
+*.tif
+*.tiff
+*.nc
+*.parquet
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# web
+node_modules/
+dist/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
