@@ -2,8 +2,6 @@
 
 Dam breach plans that tell every street when to leave and which road to take. Works offline.
 
-Built by team NeoNa at the 12th CASSINI Hackathon "EU Space for Peace & Resilience", challenge 2.
-
 ## What it does
 
 For a dam, BreachClock runs a set of breach scenarios in advance. For every road it computes the moment the road
@@ -14,12 +12,6 @@ fresh routes go to phones.
 
 Terrain, population and validation imagery come from Copernicus. Galileo provides alerts without networks, offline
 positioning and verification of field reports.
-
-## Status
-
-Early prototype. The operator console and the resident app run on SYNTHETIC data: a fictional valley at 0°N 0°E,
-with water arrival from a formula, not a model run. Every synthetic file and screen is labelled as such. The
-breach model and routing are in progress.
 
 ## Run
 
@@ -43,9 +35,9 @@ pytest
 ## Structure
 
 ```
-web/        operator console, resident app, shared styles, synthetic demo data
+web/        operator console, resident app, shared styles, demo data
 tests/      acceptance tests (pytest, Playwright)
-src/        breach model, routing, alerts, API (in progress)
+src/        breach model, routing, alerts, API
 configs/    dam and scenario configs
 data/       local data, not in the repository
 ```
