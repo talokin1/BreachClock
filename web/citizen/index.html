@@ -7,9 +7,9 @@
   <title>BreachClock</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../vendor/maplibre-gl/maplibre-gl.css?v=5">
-  <link rel="stylesheet" href="../shared/tokens.css?v=5">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="../vendor/maplibre-gl/maplibre-gl.css?v=6">
+  <link rel="stylesheet" href="../shared/tokens.css?v=6">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header class="top">
@@ -20,6 +20,7 @@
       </div>
     </div>
     <div class="status">
+      <button type="button" class="link" id="btn-places">Places</button>
       <span id="alert-status" hidden><i></i>No alert</span>
       <span id="net-status" hidden>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5v.01"/><path d="M4 4l16 16"/></svg>
@@ -40,6 +41,17 @@
   <div class="actions" id="actions"></div>
   <section class="steps" id="steps" hidden></section>
 
+  <div class="sheet" id="places" hidden>
+    <div class="sheet-box" role="dialog" aria-label="Choose a place">
+      <div class="sheet-head"><h2>Choose a place</h2><button type="button" class="link" id="places-close">Close</button></div>
+      <button type="button" class="btn primary wide" id="btn-pick">Pick a point on the map</button>
+      <label class="time">Time after the breach <b id="time-label"></b>
+        <input type="range" id="time-range" min="0" max="172800" step="300"></label>
+      <button type="button" class="btn wide" id="btn-time">Show this time</button>
+      <div class="case-list" id="case-list"></div>
+    </div>
+  </div>
+
   <footer class="foot">
     <div class="row">
       <span id="offline-status">Saving the plan on this phone…</span>
@@ -52,8 +64,9 @@
     <div class="row"><a class="link" id="demo-home" href="../" target="_top">About BreachClock</a></div>
   </footer>
 
-  <script src="../vendor/maplibre-gl/maplibre-gl.js?v=5"></script>
-  <script src="../shared/plan.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="../vendor/maplibre-gl/maplibre-gl.js?v=6"></script>
+  <script src="../shared/plan.js?v=6"></script>
+  <script src="../shared/cases.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

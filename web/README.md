@@ -20,6 +20,8 @@ Address parameters:
 | Parameter | Where | What it does |
 |---|---|---|
 | `t=28800` | both | seconds since the breach. In the resident app it pins the start of the clock, in the console it sets the timeline |
+| `case=kherson` | both | opens one of the example places from `shared/cases.js`: the point and the moment |
+| `lat=46.63&lon=32.61` | both | opens any point of the plan |
 | `event=0` | resident app | shows the screen before an event |
 | `mode=live` or `mode=drill` | console | opens in that mode |
 | `profile=walk` | console | opens the walking plan |

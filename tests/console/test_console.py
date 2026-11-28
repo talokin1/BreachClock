@@ -226,3 +226,18 @@ def test_light_theme_even_on_a_dark_device(browser, web_server):
         assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(255, 255, 255)"
     finally:
         ctx.close()
+
+
+def test_example_place_opens_from_the_address_and_from_the_list(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=kherson")
+    try:
+        card = page.evaluate("BreachClockConsole.card()")
+        assert card["kind"] == "leave" and card["deadline"] == 45566
+        assert page.text_content("#street-deadline").strip() == "06 Jun 15:29"
+        assert page.evaluate("document.querySelector('#cases').value") == "kherson"
+        page.select_option("#cases", "safe")
+        assert page.evaluate("BreachClockConsole.card()")["kind"] == "safe"
+        assert page.text_content("#street-deadline").strip() == "Safe ground"
+        assert not errors
+    finally:
+        ctx.close()

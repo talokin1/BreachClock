@@ -4,7 +4,7 @@
 // releases on a returning phone, which broke the page.
 // The driving plan is saved at install. The walking plan is saved the first time it is opened.
 
-const CACHE = "breachclock-citizen-v5";
+const CACHE = "breachclock-citizen-v6";
 const DATA = "../data/kakhovka";
 const SHELL = [
   "./",
@@ -14,6 +14,7 @@ const SHELL = [
   "./manifest.webmanifest",
   "./icon.svg",
   "../shared/plan.js",
+  "../shared/cases.js",
   "../shared/tokens.css",
   "../vendor/overpass/overpass-latin-wght-normal.woff2",
   "../vendor/maplibre-gl/maplibre-gl.js",

@@ -28,6 +28,7 @@
   BC.initTheme();
   const params = new URLSearchParams(location.search);
   const PROFILE = params.get("profile") === "walk" ? "walk" : "car";
+  const CASES = window.BC_CASES || [];
   const $ = (id) => document.getElementById(id);
   const esc = BC.esc;
   const n0 = (x) => Number(x).toLocaleString("en");
@@ -494,6 +495,15 @@
       location.search = q.toString();
     });
   }
+  function openCase(c) {
+    stop();
+    setT(Math.round(c.t / 300) * 300);
+    selectPoint(c.lat, c.lon, true);
+  }
+  $("cases").addEventListener("change", (e) => {
+    const c = CASES.find((x) => x.id === e.target.value);
+    if (c) openCase(c);
+  });
   $("panel").addEventListener("toggle", (e) => { if (e.target.tagName === "DETAILS") state.decodeOpen = e.target.open; }, true);
   $("panel").addEventListener("click", (e) => {
     const id = e.target.id;
@@ -590,9 +600,21 @@
       b.classList.toggle("on", b.dataset.profile === PROFILE);
       b.setAttribute("aria-pressed", String(b.dataset.profile === PROFILE));
     }
+    $("cases").innerHTML = `<option value="">Example places</option>` +
+      CASES.map((c) => `<option value="${esc(c.id)}">${esc(c.place)}: ${esc(c.title.toLowerCase())}</option>`).join("");
     initMap();
     setMode(params.get("mode") || "plan");
     setT(Number(params.get("t")) || 0);
+    const first = CASES.find((c) => c.id === params.get("case"));
+    const lat = Number(params.get("lat")), lon = Number(params.get("lon"));
+    const place = first || (params.get("lat") && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon, t: state.t } : null);
+    if (place) {
+      if (first) { $("cases").value = first.id; if (!params.get("t")) setT(Math.round(first.t / 300) * 300); }
+      state.selected = plan.nearest(place.lat, place.lon).index;
+      $("map-hint").hidden = true;
+      state.map.jumpTo({ center: [place.lon, place.lat], zoom: 13.2 });
+      renderPanel();
+    }
     document.body.dataset.ready = "1";
     if (params.get("demo") === "1") {
       const go = () => runDemo(params.get("fast") === "1");

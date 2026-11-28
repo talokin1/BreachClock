@@ -294,3 +294,4 @@ dl.kv dd { margin: 0; }
 .axis span:last-child { transform: translateX(-50%); }
 td.num, th.num { white-space: nowrap; }
 .sw.safe { background: color-mix(in srgb, var(--way-ink) 14%, var(--map-land)); }
+#cases { max-width: 190px; font-weight: 600; font-size: 13px; }

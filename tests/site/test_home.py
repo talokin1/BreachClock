@@ -21,6 +21,11 @@ def test_home_links_to_both_apps_and_keeps_the_licence_line(browser, web_server)
         assert "synthetic" not in text and "hackathon" not in text
         assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(255, 255, 255)"
 
+        # the example places, each with a link into both apps
+        cards = page.query_selector_all("#case-grid .case")
+        assert len(cards) >= 10
+        assert page.get_attribute("#case-grid .case[data-case='safe'] a", "href") == "citizen/?case=safe"
+
         # every internal link points at a page that exists
         hrefs = page.eval_on_selector_all("a[href]", "els => els.map(a => a.getAttribute('href'))")
         internal = [h for h in hrefs if not h.startswith(("http", "#"))]
