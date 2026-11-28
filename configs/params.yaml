@@ -1,0 +1,39 @@
+# Parameters, see docs/project/02_technical.md, section 5.
+# A value of null means "not set". Code never substitutes a default for it: the step that needs the
+# value either refuses to run or, for quality checks, reports the check as not available.
+
+pipeline:  # update pipeline, src/agents
+  # Trigger and water mask decided by Molfarion on 28.11.2026 from a year of Salto scenes
+  # (347 passes, 30.11.2025-28.11.2026). Evidence: research/notes/salto_reservoir_survey.md.
+  trigger:
+    # Relative change of the reservoir water area against the baseline scene that counts as
+    # significant and triggers recomputation (0.075 means 7.5 %). Sentinel-2 scenes a few days apart
+    # differed by up to 5.5 % (95th percentile); with confirmation this gave 2 recomputations in the
+    # year, both on real changes (filling in February, drawdown in August).
+    reservoir_area_change_rel: 0.075
+    # Number of usable scenes in a row of one sensor (one radar track) that must show the change in
+    # the same direction. Single bad scenes, such as haze, then do not trigger.
+    confirm_scenes: 2
+  water_mask:
+    # Share of the reservoir zone that must be cloud-free with data for a scene to be usable.
+    # With 83-94 % of the lake visible, the area was undercounted by 9-20 %.
+    min_valid_fraction: 0.97
+    # Water and clouds are counted inside the reservoir outline (dam description) plus this margin, m.
+    zone_buffer_m: 50
+    # Land around the zone, in metres, that is included when the water threshold is chosen, so the
+    # histogram holds lake and shore, not radar shadows on distant slopes.
+    shore_m: 500
+    # Request resolution in metres. Native pixel size of Sentinel-2 B03/B08 (10 m) and of
+    # Sentinel-1 IW GRD high resolution (10 m pixel spacing). Coarsened automatically when the box
+    # exceeds the Sentinel Hub limit of 2500 pixels per side.
+    resolution_m:
+      s2: 10
+      s1: 10
+  qa:
+    # Allowed relative volume balance error of a run. Not set: decided by the human who took the
+    # flood model (section 5, "Allowed volume balance error").
+    volume_balance_rel_max: null
+    # Allowed relative difference between the reservoir area in the domain and in the dam description. Not set.
+    reservoir_area_rel_max: null
+    # Allowed height of the water surface above the source (reservoir) level, in metres. Not set.
+    level_excess_max_m: null
