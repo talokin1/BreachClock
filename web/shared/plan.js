@@ -610,7 +610,13 @@
       ? plan.paintWater(t, ROUTING.water, ROUTING.fresh, 170, 230)
       : plan.paintWater(t, v("--water-all"), v("--river")));
     canvas("safe", paintSafe(), plan.safe.bounds, 1);
-    if (!routing) img("standing", Plan.tint(plan.wet.data, v("--river"), 255), plan.wet.bounds);
+    // Rivers and lakes. The flood raster holds only ground the water newly reaches, so without
+    // them the river bed would show as a hole in the flood. On the grey basemap they take the
+    // colour and strength of the flood itself.
+    if (routing) {
+      img("standing", Plan.tint(plan.wet.data, ROUTING.water, 170), plan.wet.bounds);
+      map.setPaintProperty("standing", "raster-opacity", 0.6);
+    } else img("standing", Plan.tint(plan.wet.data, v("--river"), 255), plan.wet.bounds);
     paintWater(0);
     canvas("water", plan.water.canvas, plan.water.bounds, routing ? 0.6 : 1);
     map.addSource("roads", { type: "geojson", data: plan.networkGeoJSON() });

@@ -16,6 +16,9 @@
     Oleshky: [32.71616, 46.62257],
     "Hola Prystan": [32.52115, 46.52369],
   };
+  // Other dams of the list in the header. They have a flood model and no road plan yet, so they
+  // open on the dams page. Names only: everything else is read there.
+  const OTHER_DAMS = [[3866, "Monteynard, France"], [3798, "Fantanele, Romania"], [4043, "Susqueda, Spain"], [1350, "Slapy, Czechia"], [3737, "Brombach, Germany"], [4012, "Salto, Italy"], [4018, "Turano, Italy"]];
   // Operator areas: what each kind is called and what its row in the panel says.
   const KINDS = {
     evac: { label: "Evacuation point", add: "Evacuation point" },
@@ -698,6 +701,11 @@
     setT(caseT(c));
   }
   $("cases").addEventListener("change", (e) => {
+    if (e.target.value.startsWith("dam:")) {
+      const gid = e.target.value.slice(4);
+      location.href = `../dams/${gid ? `?dam=${gid}` : ""}`;
+      return;
+    }
     const c = CASES.find((x) => x.id === e.target.value);
     if (c) openCase(c);
   });
@@ -846,9 +854,12 @@
     $("legend-roads").innerHTML = R.colours.map((c, i) => `<span><i class="ln" style="border-color:${c}"></i>${text[i]}</span>`).join("");
     // the place only, so the list is not cut; the same street at several moments gets its time
     const repeats = (c) => CASES.filter((x) => x.place === c.place).length > 1;
-    $("cases").innerHTML = `<option value="">Example places</option>` +
+    $("cases").innerHTML = `<option value="">Places and dams</option><optgroup label="Kakhovka dam, example places">` +
       CASES.map((c) => `<option value="${esc(c.id)}" title="${esc(c.place)}: ${esc(c.title)}">` +
-        `${esc(c.place)}${repeats(c) ? `, ${esc(BC.fmtT(caseT(c)))}` : ""}</option>`).join("");
+        `${esc(c.place)}${repeats(c) ? `, ${esc(BC.fmtT(caseT(c)))}` : ""}</option>`).join("") +
+      `</optgroup><optgroup label="Other dams, flood model only" id="other-dams">` +
+      OTHER_DAMS.map(([gid, name]) => `<option value="dam:${gid}">${esc(name)}</option>`).join("") +
+      `<option value="dam:">All 113 dams in the EU</option></optgroup>`;
     initMap();
     // state first, then one draw (the map draws on load with the same state)
     const first = CASES.find((c) => c.id === params.get("case"));

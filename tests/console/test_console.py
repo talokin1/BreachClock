@@ -140,7 +140,9 @@ def test_map_has_the_look_of_the_routing_module(browser, web_server):
     try:
         layers = page.evaluate("BreachClockConsole.layers()")
         assert "osm" not in layers
-        for layer in ("safe", "water", "roads", "roads-closed", "islands", "route"):
+        # rivers and lakes are drawn under the flood in its own colour, so the river bed is no hole in it
+        assert layers.index("standing") < layers.index("water")
+        for layer in ("safe", "standing", "water", "roads", "roads-closed", "islands", "route"):
             assert layer in layers, layer
         look = page.evaluate("BreachClockConsole.look()")
         # roads by the hours they have left: red within the hour, blue with more than a day
@@ -266,7 +268,7 @@ def test_latest_scenario_columns_are_named_apart(browser, web_server):
 def test_example_places_list_shows_the_place_not_cut(browser, web_server):
     ctx, page, errors = open_console(browser, web_server)
     try:
-        opts = page.evaluate("[...document.querySelectorAll('#cases option')].filter(o => o.value).map(o => [o.value, o.text, o.title])")
+        opts = page.evaluate("[...document.querySelectorAll('#cases option')].filter(o => o.value && !o.value.startsWith('dam:')).map(o => [o.value, o.text, o.title])")
         cases = {c["id"]: c for c in page.evaluate("window.BC_CASES")}
         texts = [t for _, t, _ in opts]
         assert len(set(texts)) == len(texts)  # the same street at several moments is told apart
@@ -622,5 +624,23 @@ def test_basemap_is_grey_so_forest_is_not_taken_for_safe_ground(browser, web_ser
         page.goto(f"{web_server}/console/")
         page.wait_for_selector("body[data-map-ready='1']", timeout=60000)
         assert page.evaluate("BreachClockConsole.saturation()") == -1
+    finally:
+        ctx.close()
+
+
+def test_other_dams_open_from_the_list_in_the_header(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server)
+    try:
+        dams = page.evaluate("[...document.querySelectorAll('#other-dams option')].map(o => [o.value, o.text])")
+        assert len(dams) == 8 and dams[-1] == ["dam:", "All 113 dams in the EU"]
+        eu = json.loads((DATA.parent / "flood" / "eu" / "index.json").read_text("utf-8"))
+        names = {f"dam:{d['gid']}": f"{d['name']}, {d['country']}" for d in eu["dams"]}
+        for value, text in dams[:-1]:
+            assert names[value] == text
+        page.select_option("#cases", "dam:4012")
+        page.wait_for_url(re.compile(r"/dams/\?dam=4012"), timeout=30000)
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        assert page.text_content("#dam-name").strip().startswith("Salto")
+        assert not errors
     finally:
         ctx.close()
