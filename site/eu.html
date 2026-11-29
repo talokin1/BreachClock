@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EU dam batch</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="index.html">From flood maps to evacuation deadlines</a>
+  <nav><a href="kakhovka.html">1 · Kakhovka</a><a href="salto.html">2 · Salto vs CEMS</a><a href="eu.html" aria-current="page">3 · 113 EU dams</a><a href="live.html">4 · Your own route</a><a href="method.html">5 · Method</a></nav>
+</div></header>
+<main>
+<h1>113 EU dams, computed automatically</h1>
+<p class="lead">One breach scenario per dam, configured only from open data (Global Dam Watch, national registers, OpenStreetMap, Wikidata, Copernicus DEM), no hand tuning. Click a dam for its flood map, first water by town and QA flags. The map interface is in Ukrainian.</p>
+<div class="tiles">
+  <div class="tile"><div class="v">113</div><div class="l">EU dams computed, 16 countries</div></div>
+  <div class="tile"><div class="v">64 · 39 · 10</div><div class="l">QA ok · warn · fail</div></div>
+  <div class="tile"><div class="v">≈ 3.7 M</div><div class="l">people in the flood zones of the 103 non-fail dams (GHSL 2020, estimate)</div></div>
+  <div class="tile"><div class="v">117</div><div class="l">towns and villages with first water &lt; 1 h (non-fail dams)</div></div>
+</div>
+<iframe class="frame" src="eu_dams_map.html" title="Map of 113 EU dams"></iframe>
+<p class="muted"><a href="eu_dams_map.html" target="_blank" rel="noopener">Open full screen</a>. Source: <code>outputs/team/eu_batch/summary.csv</code>, <code>summary.json</code>.</p>
+<div class="note">This is an automatic screening level, not a validated study per dam: 10 dams fail QA (wrong head in the DEM, numerical instability of very high dams, run-of-river weirs without a wave) and are only flagged. The scenario is a normative worst case per dam (concrete: total instantaneous collapse; embankment: Froehlich 2008 overtopping breach). Evacuation road deadlines are not yet computed for EU dams — that is the next step.</div>
+</main>
+<footer>CASSINI Hackathon 2026 · Challenge #2.</footer>
+</body>
+</html>

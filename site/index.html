@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flood maps to deadlines</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="index.html">From flood maps to evacuation deadlines</a>
+  <nav><a href="kakhovka.html">1 · Kakhovka</a><a href="salto.html">2 · Salto vs CEMS</a><a href="eu.html">3 · 113 EU dams</a><a href="live.html">4 · Your own route</a><a href="method.html">5 · Method</a></nav>
+</div></header>
+<main>
+<h1>When a dam fails, the water that traps you is rarely at your door — it is on your way out.</h1>
+<p class="lead">For any European dam we compute in advance, from Copernicus open data, where and when the water goes after a breach. Then we turn the flood map into a deadline for every street: <b>until when its way out stays open, and which way to go</b>. New information during the event — the operator’s reservoir level, a field report of a closed road — removes impossible scenarios and updates the deadlines.</p>
+<div class="note">Why it matters: in Stronie Śląskie (Poland, 2024) the mayor of Kłodzko learned of the dam breach from a journalist; in Valencia (2024) an alert about a possible failure of the Forata dam was drafted at 18:36 and then dropped for a generic message sent at 20:11 (court testimony; investigation ongoing).</div>
+
+<h2>Four things to click</h2>
+<div class="cards">
+  <div class="card"><div class="num">Case 1 · analyst</div><h3>The flood model</h3><p>Kakhovka 2023 rebuilt from open data: water spreading hour by hour, roads closing, 15 breach scenarios.</p><a class="go" href="kakhovka.html#house=0&amp;t=9&amp;zoom=14">Play the breach →</a></div>
+  <div class="card"><div class="num">Case 2 · operator</div><h3>New information narrows the forecast</h3><p>The operator’s reservoir readings keep 2 of 15 scenarios; a field report closes a street and the route is rebuilt.</p><a class="go" href="kakhovka.html#house=0&amp;t=9&amp;zoom=14&amp;mode=operator_hindcast">Switch on the operator feed →</a></div>
+  <div class="card"><div class="num">Case 3 · resident</div><h3>One house, one deadline</h3><p>Kherson, Dorofieieva St: water at the door at 22:14, but the only road off the island floods at 13:20. “Leave by 13:14 via Ostrivske highway.”</p><a class="go" href="kakhovka.html#house=0&amp;t=17.5&amp;dep=17.4&amp;zoom=14">See why 2 hours early is too late →</a></div>
+  <div class="card"><div class="num">Case 4 · EU dam</div><h3>Salto vs Copernicus EMS</h3><p>Our model against the official CEMS dam-break study: where it converges, where our worst case is ahead of CEMS, and where it is not.</p><a class="go" href="salto.html">Compare with CEMS →</a></div>
+</div>
+<div class="cards">
+  <div class="card"><div class="num">Case 5 · anyone</div><h3>Your own place, your own minute</h3><p>Click any point on the map and move the clock. The route out is searched again for that moment over the roads the water has not taken yet, and turns into a route to high ground when the exit is gone.</p><a class="go" href="live.html">Ask for any place &rarr;</a></div>
+  <div class="card"><div class="num">Scale</div><h3>113 EU dams, automatically</h3><p>One normative breach scenario per dam from open data, with honest QA flags.</p><a class="go" href="eu.html">Open the map →</a></div>
+  <div class="card"><div class="num">Trust</div><h3>Method and validation</h3><p>What is validated against satellites and CEMS, what is not, and the known limits.</p><a class="go" href="method.html">Read the numbers →</a></div>
+</div>
+<p class="muted">Prototype for the CASSINI Hackathon 2026, Challenge #2 “Space-enabled crisis response and civil resilience”. Three roles are shown: analyst (scenarios and flood map), operator (feeds new information), resident (own deadline and route). Data: Copernicus DEM GLO-30, ESA WorldCover, Copernicus EMS EMSN189, Landsat 9, Sentinel-1, Global Dam Watch, OpenStreetMap, GHSL.</p>
+</main>
+<footer>Works offline from disk except the basemap tiles and Leaflet (unpkg.com). No personal data is collected.</footer>
+</body>
+</html>

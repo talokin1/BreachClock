@@ -1,0 +1,171 @@
+# Parameters of the whole implementation (technical specification, section 5).
+#
+# Values live here and are not duplicated in code. Every number says where it comes from and
+# what the source actually measured, so it can be defended in front of a jury or a rescuer.
+# Full citations are in src/routing/README.md, section "Where the numbers come from".
+#
+# `status` means:
+#   literature  - taken from a published measurement or an official guidance document
+#   definition  - follows from another parameter or from the grid, not measured
+#   human       - a decision somebody on the team made and signed
+#   to confirm  - carried over from earlier work, source still to be checked
+#   decision needed - no value, and code must refuse to run rather than invent one
+
+model:
+  grid_step_m: 100          # source: vision. status: to confirm
+  crs: local_utm            # all rasters of one dam share this grid and projection
+
+routing:
+  # Depth at which a road stops being passable by car (rule 1 of M-05).
+  # UNSW Water Research Laboratory, Vehicle Stability Testing for Flood Flows, TR2017/07
+  # (Smith, Modra, Tucker, Cox 2017): for small passenger vehicles (under 4.3 m, under
+  # 1250 kg, ground clearance under 0.12 m) the limiting still water depth is 0.30 m, the
+  # limiting velocity 3.0 m/s, and the stability limit D x V = 0.3. In high velocity flow the
+  # limiting depth falls to 0.15 m.
+  # https://www.unsw.edu.au/content/dam/pdfs/engineering/civil-environmental/water-research-laboratory/publications/WRL-TR2017-07-Vehicle-Stability-Testing-for-Flood-Flows.pdf
+  # Reviewed for Australian Rainfall and Runoff, Project 10 Stage 2 (Shand, Cox, Blacka,
+  # Smith 2011): https://arr.ga.gov.au/__data/assets/pdf_file/0018/40572/ARR_Project_10_Stage2_Report_Final.pdf
+  # The same order of magnitude is the public safety message of the US National Weather
+  # Service: 12 inches, about 0.30 m, of moving water floats most cars.
+  # https://www.weather.gov/safety/flood-turn-around-dont-drown
+  # Limitation to state with any number computed from this: we close a road on depth alone.
+  # The sources are depth and velocity together, so where the model gives velocities above
+  # about 3 m/s the real limit is nearer 0.15 m and our closure time is too late.
+  road_closed_depth_m: 0.3  # status: literature
+
+  # Depth at which a road stops being passable on foot.
+  # Defra / Environment Agency, Flood Risks to People, FD2320/TR2 Table 13.1 (2008): still
+  # water deeper than 0.25 m is classified "danger for some (i.e. children)". At 0.25 m with
+  # the default debris factor, the hazard stays "low" only while the velocity is under
+  # 0.30 m/s. The hazard rating is HR = d x (v + 0.5) + DF, bands: under 0.75 low "caution",
+  # 0.75 to 1.25 "dangerous for some", 1.25 to 2.0 "dangerous for most", over 2.0
+  # "dangerous for all".
+  # https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/181441/risktopeople.pdf
+  # https://n-somerset.gov.uk/sites/default/files/2024-08/CD%20K10%20Supplementary%20Note%20on%20Flood%20Hazard%20Ratings.pdf
+  # Experiments agree that moving water is far worse: for subjects of 50 to 60 kg, depths of
+  # 0.09 to 0.16 m with velocities of 1.5 to 2 m/s already cause loss of stability
+  # (Russo, Gomez, Macchione 2013, Natural Hazards): https://doi.org/10.1007/s11069-013-0702-2
+  walk_closed_depth_m: 0.25 # status: literature
+
+  # Margin subtracted from the deadline (rule 5): the time between the plan saying "leave"
+  # and the person actually moving.
+  # US dam safety practice does not use a single number: HEC-LifeSim models a warning
+  # issuance delay plus a protective action initiation (mobilisation) curve, sampled by
+  # Monte Carlo.
+  # https://usace-rmc.github.io/RMC-Software-Documentation/docs/desktop-applications/lifesim/users-guide/v1.0/emergency-planning-data
+  # The warning time bands of DSO-99-06, which RCEM 2015 inherits, start at 15 minutes: a
+  # location below a dam may need only 15 minutes of warning for it to count as adequate.
+  # 15 minutes is therefore the shortest warning any of these methods treats as useful, and
+  # that is what we subtract.
+  # https://damfailures.org/sites/default/files/wp-pdf/DSO-99-06.pdf
+  # https://www.usbr.gov/damsafety/documents/RCEM-Methodology2015.pdf
+  margin_s: 900             # status: literature
+
+  # Speeds during an evacuation, km/h, by OpenStreetMap highway class. Carried over from the
+  # earlier Kakhovka run (outputs/team/final/config.json on branch model-and-demo), where
+  # they are stated as team assumptions that allow for congestion. No measurement behind them.
+  speeds_kmh:               # status: to confirm
+    motorway: 60
+    trunk: 50
+    primary: 40
+    secondary: 35
+    tertiary: 30
+    unclassified: 20
+    residential: 15
+    living_street: 10
+    # The yard roads and driveways between blocks of flats, OSM highway=service. Without
+    # them a car in a courtyard snaps to a street hundreds of metres away, which is not
+    # where the car is parked. OSRM's own car profile gives service 15 km/h and then halves
+    # it for alleys, driveways and parking aisles, so 7.5 km/h inside a yard:
+    # https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/car.lua
+    # 10 sits between a service road somebody drives through and a parking aisle.
+    service: 10             # status: to confirm
+
+  # Walking speed for the "no car" profile (F-12), on dry ground.
+  # 5 km/h is 1.39 m/s, the usual unimpeded walking pace used in pedestrian models.
+  # In water it collapses: with 188 participants at depths of 0, 0.35, 0.60 and 0.90 m,
+  # speed fell by 38.6 % for men and 44.8 % for women between dry ground and 0.35 m, with
+  # smaller changes as it got deeper (Li, Song, Zhang, Bode 2026, Acta Polytechnica CTU
+  # Proceedings 57, 226-238): https://doi.org/10.14311/APP.2026.57.0226
+  # So anyone walking through water moves at roughly 2.8 to 3.1 km/h, and this number is
+  # optimistic by a factor of about 1.7 on a flooded stretch. Derating it is a human
+  # decision, not something the module should do quietly.
+  walking_speed_kmh: 5      # status: human, 28.11.2026
+
+  # Depth above which a cell counts as wet when the flood envelope and the safe zone are
+  # built. Lower than the road closure threshold on purpose: 0.09 to 0.16 m of moving water
+  # already takes an adult off their feet (Russo, Gomez, Macchione 2013, above), so ground
+  # under 0.15 m of water is not a road closure but it is not safe ground either.
+  envelope_wet_depth_m: 0.15  # status: literature
+
+  # Deepest water a person may be sent to stand in at the high ground when every road out is
+  # closed. Same boundary as walking: above 0.25 m of still water the Defra classification
+  # is already "danger for some", and a refuge is a place to stand for hours, often with
+  # children and the elderly. Ground wetter than this is not offered at all.
+  refuge_max_depth_m: 0.25  # status: literature
+
+  # Roads tagged as a bridge are assumed to keep their deck above the water, so the cells
+  # under them do not close them. An assumption, and it has to be said out loud next to any
+  # number it affects.
+  ignore_bridges: true      # source: docs/team/exp_roads_kakhovka.md. status: to confirm
+
+  # Cells where the hydraulic model is known not to be trustworthy are not allowed to close a
+  # road. The distances belong to the dam and the model, not to the routing module. For
+  # Kakhovka the earlier run excluded closer than 5000 m to the dam and further than
+  # 90000 m from it (docs/simulation.md).
+  artefact_exclude_within_m: null   # status: decision needed per dam
+  artefact_exclude_beyond_m: null   # status: decision needed per dam
+
+  # Whether a walking route may use a railway line. In June 2023 people did walk out of the
+  # flood along embankments, which stay above the water when everything around them is under
+  # it. It is also an active railway: no footing between the sleepers, bridges with no deck to
+  # walk on, and trespassing. Nobody should be sent along one because a model found it
+  # convenient, so this stays off until a person decides otherwise, and it never applies to a
+  # car.
+  walk_use_railways: true   # source: human decision, 28.11.2026. status: set by a human
+
+  # Ignore one-way restrictions during an evacuation. In the Kakhovka run keeping `oneway`
+  # on torn OpenStreetMap fragments created false traps: 15 per cent of flooded nodes in
+  # Oleshky had no route at all, against 0 per cent with it ignored.
+  ignore_oneway: true       # source: docs/team/exp_roads_kakhovka.md. status: to confirm
+
+  # Distance between the points sampled along an edge when reading the closure grid.
+  # Half the grid step, so no cell under the road is skipped.
+  edge_sample_step_m: 50    # status: definition, from grid_step_m
+
+  # Rule 2 and the safe zone definition used in the earlier Kakhovka run: dry ground at least
+  # this far outside the flood envelope of every scenario, and on the mainland, so an island
+  # that water cuts off does not count as safe. No measurement behind the distance.
+  safe_buffer_m: 500        # source: outputs/team/final/config.json. status: to confirm
+  safe_mainland_only: true
+
+  # How far from the flood envelope zone C reaches. Set equal to safe_buffer_m by definition:
+  # zone C is then exactly the band that is dry but still inside the safety buffer, the people
+  # who are not flooded themselves and must stay ready. It is a definition, not a measurement.
+  zone_c_buffer_m: 500      # status: definition, equals safe_buffer_m
+
+  # Published deadline of a street: this percentile over its nodes, so most of the street
+  # still has time after the published moment. The earlier Kakhovka run used the 10th
+  # percentile for towns.
+  street_percentile: 10     # source: docs/team/exp_roads_kakhovka.md. status: to confirm
+
+  # How far a road node's deadline is carried onto the population raster, so that people
+  # living next to a road inherit its deadline. Three grid cells.
+  node_influence_m: 300     # status: definition, from grid_step_m
+
+  # A report changes the plan only if the operator confirmed it and its trust is at least
+  # this level (rule 6, trust levels from M-07).
+  report_requires_operator_confirmation: true
+  report_min_trust: high    # source: M-05 rule 6. status: to confirm
+
+ranking:
+  # Time threshold for the settlement ranking (F-09). The warning time bands of DSO-99-06,
+  # carried into RCEM 2015, are "no warning" under 15 minutes, 15 to 60 minutes, and over
+  # 60 minutes, with fatality rates falling across them. 60 minutes is the boundary above
+  # which the rate is lowest, so having less than an hour is the thing worth counting.
+  # https://damfailures.org/sites/default/files/wp-pdf/DSO-99-06.pdf
+  # https://www.usbr.gov/damsafety/documents/RCEM-Methodology2015.pdf
+  time_threshold_s: 3600    # status: literature
+
+  # Radius around a settlement centre that counts as that settlement.
+  settlement_radius_m: 2000 # source: docs/team/exp_roads_kakhovka.md. status: to confirm

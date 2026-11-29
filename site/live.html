@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your own route</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1d2433; --muted: #5d6677; --line: #e1e5ec;
+    --accent: #1f5fbf; --ok: #1a8f4a; --bad: #c0392b; --warn: #e67e22; --refuge: #8e44ad;
+    --card: #0f1b2d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12161d; --panel: #1a2029; --ink: #e6e9ef; --muted: #9aa3b2; --line: #2c3440;
+      --accent: #6ea8ff; --ok: #3cc47a; --bad: #ff6b5b; --warn: #ffa94d; --card: #0b1220;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app { display: flex; height: 100vh; }
+  #map { flex: 1; min-width: 0; background: #dfe6ee; cursor: crosshair; }
+  #panel { width: 380px; max-width: 100%; overflow-y: auto; background: var(--panel);
+    border-left: 1px solid var(--line); padding: 14px 16px 24px; }
+  h1 { font-size: 17px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .tag { display: inline-block; background: var(--warn); color: #fff; font-weight: 700;
+    font-size: 11px; letter-spacing: .08em; padding: 2px 7px; border-radius: 4px; margin: 8px 0; }
+  section { border-top: 1px solid var(--line); padding: 10px 0; }
+  .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    margin-bottom: 6px; }
+  .card { background: var(--card); color: #fff; border-radius: 12px; padding: 12px 14px; }
+  .card .big { font-size: 25px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .card .via { font-size: 13.5px; margin: 2px 0 6px; }
+  .card .why { font-size: 12.5px; opacity: .92; border-top: 1px solid rgba(255,255,255,.18);
+    padding-top: 6px; margin-top: 6px; }
+  .card.late { background: #5b1414; }
+  .card.refuge { background: #3d1b52; }
+  .card.safe { background: #10351f; }
+  .clock { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+  .clock b { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .clock span { color: var(--muted); font-size: 12.5px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+    border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  label.layer { display: block; font-size: 13px; margin-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  td { padding: 2px 0; vertical-align: top; }
+  td.k { color: var(--muted); padding-right: 8px; white-space: nowrap; }
+  .legend { display: grid; grid-template-columns: 16px 1fr; gap: 3px 8px; font-size: 12px;
+    color: var(--muted); align-items: center; }
+  .sw { height: 10px; border-radius: 2px; }
+  footer { color: var(--muted); font-size: 11.5px; margin-top: 10px; }
+  .hint { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 8px;
+    padding: 8px 10px; font-size: 12.5px; }
+
+/* The map fills what the site header leaves. The explanations live inside the panel, so the
+   page never scrolls away from the thing it is about. */
+html, body { height: 100%; overflow: hidden; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
+#app { height: auto; flex: 1; min-height: 0; }
+header.top { flex: none; }
+#steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+#steps button { font-size: 12.5px; padding: 5px 9px; }
+#steps button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+details { border-top: 1px solid var(--line); padding: 8px 0; }
+details summary { cursor: pointer; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--muted); }
+details p, details dl { font-size: 12.5px; color: var(--ink); }
+dl.zones { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; margin: 8px 0 0; }
+dl.zones dt { font-weight: 700; white-space: nowrap; }
+dl.zones dd { margin: 0; color: var(--muted); }
+dl.zones dt .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px;
+  margin-right: 5px; }
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="index.html">From flood maps to evacuation deadlines</a>
+  <nav><a href="kakhovka.html">1 · Kakhovka</a><a href="salto.html">2 · Salto vs CEMS</a><a href="eu.html">3 · 113 EU dams</a><a href="live.html" aria-current="page">4 · Your own route</a><a href="method.html">5 · Method</a></nav>
+</div></header>
+<div id="app">
+  <div id="map"></div>
+  <div id="panel">
+    <h1>Your own route</h1>
+    <div class="sub" id="dam">loading the plan…</div>
+    <div id="synthetic"></div>
+
+    <section>
+      <div class="lbl">Jump to a case</div>
+      <div id="steps">
+        <button data-h="" class="on">Start</button>
+        <button data-h="t=0&amp;lon=32.7151&amp;lat=46.6296&amp;zoom=15">House in Oleshky, T+0</button>
+        <button data-h="t=10&amp;lon=32.7151&amp;lat=46.6296&amp;zoom=15">Same house, T+10 h</button>
+        <button data-h="t=12&amp;lon=32.7151&amp;lat=46.6296&amp;zoom=15">T+12 h, the way out is gone</button>
+        <button data-h="t=6&amp;lon=32.7203&amp;lat=46.6696&amp;zoom=14">Antonivskyi bridge, 11 m of water</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="lbl">How you travel</div>
+      <div id="modes" style="display:flex;gap:6px"></div>
+      <div class="sub" id="mode-note"></div>
+    </section>
+
+    <section>
+      <div class="lbl">Time since the breach</div>
+      <div class="clock"><b id="clock-offset">T+0:00</b><span id="clock-local"></span></div>
+      <input type="range" id="time" min="0" max="86400" step="300" value="0">
+      <div class="row" id="jumps" style="display:flex;gap:5px;flex-wrap:wrap;margin:6px 0 4px"></div>
+      <div class="sub">The water spreads and the roads go dark as it takes them. Move the
+        slider, or jump, to the moment you want to ask about.</div>
+    </section>
+
+    <section>
+      <div class="lbl">Your place</div>
+      <div class="hint" id="hint">Click anywhere on the map. The plan answers for the nearest
+        road: when to leave, which way out, and what closes first.</div>
+      <div id="card-holder"></div>
+      <table id="details"></table>
+    </section>
+
+    <section>
+      <div class="lbl">Layers</div>
+      <label class="layer"><input type="checkbox" id="l-safe" checked> safe ground</label>
+      <label class="layer"><input type="checkbox" id="l-water" checked> water, as it arrives</label>
+      <label class="layer"><input type="checkbox" id="l-roads" checked> roads, coloured by closing time</label>
+      <label class="layer"><input type="checkbox" id="l-refuges" checked> high ground</label>
+      <label class="layer"><input type="checkbox" id="l-zones"> zones A, B, C</label>
+    </section>
+
+    <section>
+      <div class="lbl">Streets that close first</div>
+      <table id="streets"></table>
+    </section>
+
+    <section>
+      <div class="lbl">Legend</div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <details>
+      <summary>What zones A, B1, B2 and C mean</summary>
+      <dl class="zones">
+        <dt><span class="dot" style="background:#27ae60"></span>C</dt>
+        <dd>The water does not reach here, but it comes close. Nobody has to move: stay ready
+          and keep the roads clear, because the routes of zone A run through here.</dd>
+        <dt><span class="dot" style="background:#f1c40f"></span>A</dt>
+        <dd>Water reaches this place and a road out is still open. The instruction is a
+          deadline: leave by this time, by this road.</dd>
+        <dt><span class="dot" style="background:#e67e22"></span>B1</dt>
+        <dd>No road out stays open, but high ground is still in reach. The instruction is
+          where to go, by when, and how deep the water gets there.</dd>
+        <dt><span class="dot" style="background:#c0392b"></span>B2</dt>
+        <dd>No road out and nothing drier in reach. The only honest instruction is to go up
+          inside the building.</dd>
+      </dl>
+      <p class="muted" id="zone-counts"></p>
+    </details>
+
+    <details>
+      <summary>Where the numbers come from</summary>
+      <p>A road is closed when the water on it passes 0.30 m (UNSW WRL TR2017/07, small
+        passenger vehicles). On foot the limit is 0.25 m, and the same figure is the deepest
+        water a person may be sent to stand in at high ground (Defra FD2320/TR2: still water
+        over 0.25 m is already "danger for some"). The deadline has 15 minutes subtracted for
+        getting out of the door, the shortest warning US dam safety practice treats as useful
+        (DSO-99-06, RCEM 2015). Every number is in <code>configs/params.yaml</code> with its
+        source.</p>
+    </details>
+
+    <footer id="attrib"></footer>
+  </div>
+</div>
+<script>
+window.PLAN_ROOT = "plan";
+window.PLAN_DAM = "kakhovka";
+window.PLAN_FLAT = true;
+</script>
+<script src="js/routes.js?v=2026-11-28"></script>
+<script>
+// The case buttons move the same map, they do not reload it: the plan is already in memory.
+document.getElementById("steps").addEventListener("click", (e) => {
+  const button = e.target.closest("button");
+  if (!button || !window.applyHash) return;
+  document.querySelectorAll("#steps button").forEach((b) => b.classList.toggle("on", b === button));
+  history.replaceState(null, "", button.dataset.h ? "#" + button.dataset.h : location.pathname);
+  window.applyHash();
+});
+</script>
+</body>
+</html>

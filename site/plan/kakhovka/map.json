@@ -1,0 +1,152 @@
+{
+ "synthetic": false,
+ "crs": "EPSG:4326",
+ "nodes_total": 40183,
+ "nodes_shown": 16298,
+ "nodes_note": "only nodes at risk are drawn: the rest are safe ground",
+ "roads_note": "only roads that close are drawn, the basemap carries the rest",
+ "layers": [
+  "deadlines.geojson",
+  "refuge_routes.geojson",
+  "refuges.geojson",
+  "roads.geojson",
+  "routes.geojson"
+ ],
+ "index": "index.json",
+ "attribution": "Contains modified Copernicus Sentinel data. Roads: OpenStreetMap contributors, ODbL.",
+ "dam_id": "kakhovka_hindcast_2023",
+ "profile": "car",
+ "walking_speed_kmh": 5,
+ "scenarios": [
+  "sim_b300_n0.7",
+  "sim_b300_n1.0",
+  "sim_b300_n1.4",
+  "sim_b500_n0.7",
+  "sim_b500_n1.0",
+  "sim_b500_n1.4",
+  "sim_b800_n0.7",
+  "sim_b800_n1.0",
+  "sim_b800_n1.4"
+ ],
+ "margin_s": 900,
+ "breach_time": "2023-06-05T23:50:00+00:00",
+ "tz": "Europe/Kyiv",
+ "examples": [
+  37510,
+  37511,
+  37478,
+  37477,
+  37447,
+  37448,
+  37449,
+  37450
+ ],
+ "card_node": 2129,
+ "osm": {
+  "profile": "car",
+  "ways_read": 14235,
+  "ways_dropped_closed_to_cars": 253,
+  "ways_dropped_unknown_highway_class": 5645,
+  "ways_dropped_without_geometry": 0,
+  "railway_ways_used": 0,
+  "nodes": 40183,
+  "edges": 44230,
+  "total_length_km": 2090.8,
+  "utm_zone": 36,
+  "northern_hemisphere": true,
+  "attribution": "Roads: OpenStreetMap contributors, ODbL, via the OpenStreetMap API"
+ },
+ "zones_crs": "EPSG:4326",
+ "water": {
+  "file": "water.png",
+  "bounds": [
+   [
+    46.44835254797094,
+    32.395650960036015
+   ],
+   [
+    46.82160236793351,
+    33.45359518212697
+   ]
+  ],
+  "encoding": "minute = R * 256 + G, alpha 0 where water never arrives",
+  "max_minute": 5457,
+  "pixels": [
+   413,
+   807
+  ]
+ },
+ "standing_water": {
+  "file": "standing_water.png",
+  "bounds": [
+   [
+    46.44925806413564,
+    32.395650960036015
+   ],
+   [
+    46.8216041315075,
+    33.45254641462056
+   ]
+  ],
+  "cells": 514428,
+  "pixels": [
+   2060,
+   4031
+  ],
+  "source": "OpenStreetMap: 1279 water areas, 3645 waterways"
+ },
+ "islands": {
+  "file": "islands.geojson",
+  "count": 23,
+  "largest_ha": 169.0,
+  "rule": "dry ground the flood surrounds, keeping only patches with a cell dry together with all four of its neighbours"
+ },
+ "refuge_max_depth_m": 0.25,
+ "safe_ground": {
+  "file": "safe.png",
+  "bounds": [
+   [
+    46.44835254797094,
+    32.395650960036015
+   ],
+   [
+    46.82160236793351,
+    33.45359518212697
+   ]
+  ],
+  "cells": 252374,
+  "pixels": [
+   413,
+   807
+  ],
+  "rule": "dry ground at least 500 m outside the flood envelope of all 9 scenarios, mainland only, so an island the water surrounds does not count. Beyond the band the model computes, the ground is dry because the water cannot reach it: above 30 m, far from the river, or upstream"
+ },
+ "modes": {
+  "car": "kakhovka",
+  "walk": "kakhovka_walk"
+ },
+ "trimmed": {
+  "within_m": 2000.0,
+  "nodes": [
+   40183,
+   36779
+  ],
+  "edges": [
+   44230,
+   40551
+  ],
+  "fields": [
+   "lon",
+   "lat",
+   "safe",
+   "dry",
+   "deadline",
+   "range_low",
+   "range_high",
+   "street",
+   "zone",
+   "water_depth",
+   "is_refuge"
+  ]
+ }
+}

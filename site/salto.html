@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salto vs CEMS</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<style>
+#map { height: 62vh; min-height: 440px; border: 1px solid var(--line); border-radius: 10px; background: #e8eae8; }
+.leaflet-image-layer { image-rendering: pixelated; image-rendering: crisp-edges; }
+.ctrl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 14px 0 10px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--panel); }
+.seg button { font: inherit; font-size: 14px; padding: 7px 12px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.timebar { display: flex; align-items: center; gap: 10px; flex: 1 1 320px; }
+.timebar input { flex: 1; accent-color: var(--accent); }
+.timebar .t { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 92px; }
+.timebar button { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); margin: 8px 0 0; }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+.lbl { background: rgba(255,255,255,.88); border: 0; box-shadow: none; font-size: 12px; padding: 1px 4px; color: #15191c; }
+.lbl::before { display: none; }
+tr.late td { color: var(--later); }
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="index.html">From flood maps to evacuation deadlines</a>
+  <nav><a href="kakhovka.html">1 · Kakhovka</a><a href="salto.html" aria-current="page">2 · Salto vs CEMS</a><a href="eu.html">3 · 113 EU dams</a><a href="live.html">4 · Your own route</a><a href="method.html">5 · Method</a></nav>
+</div></header>
+<main>
+<h1>Salto dam (Italy): our model against the official Copernicus EMS study</h1>
+<p class="lead">Copernicus EMS EMSN189 simulated a breach of Salto with HEC-RAS 2D on 0.5 m lidar. We ran the same breach with our open-data model (Copernicus DEM, 100 m) — and our own scenario set (S / C / L / N), whose earliest arrival is what a deadline would use. Nothing was tuned to CEMS.</p>
+<div class="tiles" id="tiles"></div>
+
+<div class="ctrl">
+  <div class="seg" id="mode">
+    <button data-m="matched" class="on">Same breach as CEMS</button>
+    <button data-m="worst">Our worst case</button>
+    <button data-m="margin">Worst case: minutes ahead of CEMS</button>
+  </div>
+  <div class="timebar" id="timebar">
+    <button id="play" type="button">Play</button>
+    <input id="t" type="range" min="0" max="1440" step="5" value="100" aria-label="time after breach, minutes">
+    <span class="t" id="tl">T+1:40</span>
+  </div>
+</div>
+<div id="map" role="img" aria-label="Map of flood arrival, our model versus CEMS"></div>
+<div class="legend" id="legend"></div>
+
+<h2>Arrival by town</h2>
+<p class="muted">First water in the built-up area within 2 km of the town centre, hours:minutes after the breach. “Worst case” = earliest of our scenarios S / C / L / N. Positive margin = our worst case arrives before CEMS.</p>
+<div class="tbl-wrap"><table id="towns"><thead><tr><th>Town</th><th class="n">km from dam</th><th class="n">CEMS</th><th class="n">Ours, same breach</th><th class="n">Ours, worst case</th><th class="n">Margin</th></tr></thead><tbody></tbody></table></div>
+
+<h2>Where our worst case is ahead of CEMS, and where not</h2>
+<p>A deadline built on our worst case must not come after the real water. Against the CEMS study, that holds <b>only partly</b>:</p>
+<ul>
+  <li><b>Ahead:</b> the gorge below the dam and Cittaducale; far downstream — Marmore, Terni, Narni — by 13 min to over 2 h (our model lacks the storage of Lake Piediluco and the Marmore locks, so it is early there — the safe side).</li>
+  <li><b>About equal (±5 min, the CEMS output step):</b> most of the Rieti plain, including Rieti itself (CEMS 0:35, ours 0:39).</li>
+  <li><b>Later:</b> the western Rieti plain and Contigliano (−12 min) and Piediluco (−35 min): the remaining front delay of our 100 m model in the gorges (see Method).</li>
+  <li><b>Not flooded by us at all:</b> about 5 % of the CEMS zone but 17 % of its residents — mostly built-up cells in Rieti and around Terni; a likely reason is that our 100 m surface model (Copernicus DEM) still contains buildings, while CEMS used 0.5 m lidar terrain.</li>
+</ul>
+<figure><img src="img/fig_worst_buffer.png" alt="Share of the CEMS zone covered as a function of a safety buffer" loading="lazy"><figcaption>If the deadline is our worst-case arrival minus a fixed safety buffer, how much of the CEMS zone is covered. This curve is reported, not used to pick a buffer — choosing one from it would be fitting to CEMS; it needs an independent check (e.g. CEMS EMSN238, Sardinia). Source: <code>outputs/team/hack/worst_vs_cems.json</code> → <code>ahead_with_buffer</code>.</figcaption></figure>
+<figure><img src="img/fig_worst_map_salto.png" alt="Map: minutes our worst case arrives before CEMS" loading="lazy"><figcaption>Blue: our worst case arrives earlier than CEMS; red: later; black: CEMS floods, our worst case does not. Source: <code>outputs/team/hack/worst_vs_cems.json</code>, <code>scripts/team_hack_worst.py</code>.</figcaption></figure>
+<figure><img src="img/fig_worst_towns_salto.png" alt="Arrival by town: our worst case, CEMS, our same-breach run" loading="lazy"><figcaption>Arrival by town. Source: same file, <code>towns_h</code>.</figcaption></figure>
+<figure><img src="img/fig_worst_margin_salto.png" alt="Distribution of the margin over CEMS" loading="lazy"><figcaption>Margin over CEMS across the CEMS flood zone (100 m cells).</figcaption></figure>
+<div class="note" id="caveat">Honest limits: CEMS is itself a model (HEC-RAS on lidar), not an observed flood. Our grid is 100 m; the comparison uses one mask (domain &lt; 80 km from the dam, cells wet before the breach excluded). Nothing here was tuned to CEMS. Evacuation road deadlines for Salto are not computed yet.</div>
+</main>
+<footer>CASSINI Hackathon 2026 · Challenge #2 · Reference: Copernicus EMS EMSN189 (Salto and Turano dam-break study). Basemap: Esri Light Gray.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/salto.js"></script>
+<script>
+(function () {
+  var D = window.DAMDATA && window.DAMDATA.salto;
+  if (!D || !window.L) { document.getElementById("map").innerHTML = "<p style='padding:16px'>Map needs network access (Leaflet from unpkg) and js/salto.js.</p>"; return; }
+  var M = D.meta, W = M.w, Hh = M.h, S = M.stats;
+  function dec(b64) { var s = atob(b64), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Uint16Array(u.buffer); }
+  var G = {}; M.layers.forEach(function (k) { G[k] = dec(D.grids[k]); });
+  function pct(x) { return x == null ? "—" : Math.round(100 * x) + " %"; }
+  function hm(h) { if (h == null) return "—"; var m = Math.round(h * 60); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); }
+  var sg = function (x) { return (x >= 0 ? "+" : "") + x.toFixed(2); };
+  document.getElementById("tiles").innerHTML = [
+    ["CSI " + S.zone_csi.toFixed(2), "flood zone overlap with CEMS, same breach (24 h)"],
+    ["CSI " + S.csi_1h40.toFixed(2) + " / " + S.csi_3h.toFixed(2), "water at 1:40 / 3:00 after the breach"],
+    [sg(S.median_dt_h) + " h", "median arrival difference, same breach (positive = we are later)"],
+    [pct(S.ahead_tol5), "of the CEMS flood zone: our worst case arrives no later than CEMS (within its 5-min step; strictly earlier-or-equal: " + pct(S.ahead) + ")"],
+    [pct(S.ahead_pop_tol5), "of residents in the CEMS zone (GHSL 2020) get water from our worst case no later than CEMS (strict: " + pct(S.ahead_pop) + ")"]
+  ].map(function (r) { return '<div class="tile"><div class="v">' + r[0] + '</div><div class="l">' + r[1] + "</div></div>"; }).join("");
+
+  var map = L.map("map", { zoomSnap: 0.25 });
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    { maxZoom: 16, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ" }).addTo(map);
+  map.fitBounds(M.bounds);
+  var cv = document.createElement("canvas"); cv.width = W; cv.height = Hh;
+  var ctx = cv.getContext("2d"), img = ctx.createImageData(W, Hh);
+  var ov = L.imageOverlay(cv.toDataURL(), M.bounds, { opacity: 0.85 }).addTo(map);
+  L.marker(M.dam_latlon, { title: "Salto dam" }).addTo(map).bindTooltip("Salto dam", { permanent: true, direction: "right", className: "lbl" });
+  M.towns.forEach(function (t) {
+    L.circleMarker([t.lat, t.lon], { radius: 5, color: "#15191c", weight: 1.5, fillColor: "#fff", fillOpacity: 1 }).addTo(map)
+      .bindTooltip(t.name, { permanent: true, direction: "right", offset: [6, 0], className: "lbl" })
+      .bindPopup("<b>" + t.name + "</b><br>CEMS " + hm(t.cems) + "<br>ours, same breach " + hm(t.matched) + "<br>ours, worst case " + hm(t.worst));
+  });
+  var NA = 65535, mode = "matched";
+  var COL = { both: [61, 74, 107], ours: [37, 125, 224], cems: [244, 114, 48], miss: [17, 17, 17] };
+  var BINS = [[-120, [163, 41, 42]], [-30, [214, 90, 90]], [-15, [240, 163, 163]], [-5, [230, 230, 230]], [5, [182, 213, 248]], [15, [106, 171, 241]], [30, [37, 125, 224]], [60, [23, 87, 172]], [120, [14, 61, 126]]];
+  function marginCol(m) { var c = BINS[0][1]; for (var i = 0; i < BINS.length; i++) if (m >= BINS[i][0]) c = BINS[i][1]; return c; }
+  function draw() {
+    var tmin = +document.getElementById("t").value, d = img.data, A = G[mode === "matched" ? "matched" : "worst"], C = G.cems;
+    for (var i = 0; i < W * Hh; i++) {
+      var a = A[i], c = C[i], col = null;
+      if (mode === "margin") {
+        if (c !== NA) col = a === NA ? COL.miss : marginCol(c - a);
+      } else {
+        var wa = a !== NA && a <= tmin, wc = c !== NA && c <= tmin;
+        col = wa && wc ? COL.both : wa ? COL.ours : wc ? COL.cems : null;
+      }
+      var j = 4 * i;
+      if (col) { d[j] = col[0]; d[j + 1] = col[1]; d[j + 2] = col[2]; d[j + 3] = 210; } else d[j + 3] = 0;
+    }
+    ctx.putImageData(img, 0, 0);
+    ov.setUrl(cv.toDataURL());
+    document.getElementById("tl").textContent = "T+" + hm(tmin / 60);
+    document.getElementById("timebar").style.opacity = mode === "margin" ? 0.4 : 1;
+    var lg = mode === "margin"
+      ? [["#0e3d7e", "≥ 60 min earlier"], ["#257de0", "15–60 min earlier"], ["#b6d5f8", "5–15 min earlier"], ["#e6e6e6", "±5 min (CEMS output step)"], ["#f0a3a3", "5–15 min later"], ["#d65a5a", "15–30 min later"], ["#a3292a", "> 30 min later"], ["#111111", "CEMS floods, our worst case does not"]]
+      : [["#3d4a6b", "both flooded"], ["#257de0", mode === "matched" ? "only ours (same breach)" : "only our worst case"], ["#f47230", "only CEMS"]];
+    document.getElementById("legend").innerHTML = lg.map(function (x) { return "<span><i style='background:" + x[0] + "'></i>" + x[1] + "</span>"; }).join("");
+  }
+  document.querySelectorAll("#mode button").forEach(function (b) {
+    b.addEventListener("click", function () { document.querySelectorAll("#mode button").forEach(function (x) { x.classList.remove("on"); }); b.classList.add("on"); mode = b.dataset.m; draw(); });
+  });
+  var tin = document.getElementById("t"), playing = false, timer = null;
+  tin.addEventListener("input", draw);
+  document.getElementById("play").addEventListener("click", function () {
+    playing = !playing; this.textContent = playing ? "Pause" : "Play";
+    if (playing) { if (+tin.value >= 360) tin.value = 0; timer = setInterval(function () { tin.value = Math.min(+tin.value + 5, 1440); draw(); if (+tin.value >= 360) { clearInterval(timer); playing = false; document.getElementById("play").textContent = "Play"; } }, 120); }
+    else clearInterval(timer);
+  });
+  var q = new URLSearchParams(location.hash.slice(1));
+  if (q.has("mode")) { var b = document.querySelector('#mode button[data-m="' + q.get("mode") + '"]'); if (b) b.click(); }
+  if (q.has("t")) tin.value = Math.round(+q.get("t") * 60);
+  draw();
+  var tb = document.querySelector("#towns tbody");
+  tb.innerHTML = M.towns.filter(function (t) { return t.cems != null || t.worst != null; }).map(function (t) {
+    var mg = (t.cems != null && t.worst != null) ? Math.round((t.cems - t.worst) * 60) : null;
+    return "<tr" + (mg != null && mg < 0 ? " class='late'" : "") + "><td>" + t.name + "</td><td class='n'>" + (t.km == null ? "—" : t.km) + "</td><td class='n'>" + hm(t.cems) + "</td><td class='n'>" + hm(t.matched) + "</td><td class='n'>" + hm(t.worst) + "</td><td class='n'>" + (mg == null ? "—" : (mg >= 0 ? "+" : "") + mg + " min") + "</td></tr>";
+  }).join("");
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>
