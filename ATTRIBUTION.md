@@ -4,7 +4,7 @@ Everything external that we use is recorded here. Open resources are allowed, bu
 
 | Name | Type | Link | Licence | Purpose | Added by |
 |---|---|---|---|---|---|
-| Copernicus Sentinel data | dataset | https://dataspace.copernicus.eu | Copernicus data policy (free use with attribution) | | |
+| Copernicus Sentinel data | dataset | https://dataspace.copernicus.eu | Copernicus data policy (free use with attribution) | Sentinel-1 front at T+4.3 h and Sentinel-3 OLCI extent at T+8.7 h of the Kakhovka hindcast in `web/data/flood/kakhovka/kakhovka.json` | |
 | OpenStreetMap | dataset | https://www.openstreetmap.org | ODbL | road graph inside the Kakhovka plan in `web/data/kakhovka/` (built by the routing module), rivers and lakes raster; dam lines, rivers and towns for the flood model domains and the town names in `web/data/flood/` | Yakiv Arkhypov, Mykola Bovan, Yevhenii Kozlov |
 | Montserrat | font | https://github.com/google/fonts/tree/main/ofl/montserrat | SIL OFL 1.1 | BreachClock wordmark in `pitch/logo.svg`, converted to outlines | Mykola Bovan |
 | OpenStreetMap standard tile layer | service | https://operations.osmfoundation.org/policies/tiles/ | map data ODbL, tiles under the OSMF tile usage policy | basemap under the plan in the operator console, as on the routing module's own page. Loaded from tile.openstreetmap.org at view time, not stored | Mykola Bovan |
@@ -25,6 +25,9 @@ Everything external that we use is recorded here. Open resources are allowed, bu
 | pysheds | library | https://github.com/mdbartos/pysheds | GPL-3.0 | pit and depression filling, D8 flow directions and accumulation in `src/hydro/prepare.py` (imported, not copied into this repository) | Yevhenii Kozlov |
 | pandas, pystac-client, planetary-computer | library | https://pandas.pydata.org, https://github.com/stac-utils/pystac-client, https://github.com/microsoft/planetary-computer-sdk-for-python | BSD-3-Clause, Apache-2.0, MIT | GDW table reads, STAC search and URL signing in `src/hydro/prepare.py` and `src/hydro/sources.py` | Yevhenii Kozlov |
 | OpenStreetMap Overpass API | service | https://overpass-api.de | data ODbL | river centrelines (`waterway=river`) for the lowland and coastal rules in `src/hydro/sources.py` | Yevhenii Kozlov |
+| Encyclopedia of Modern Ukraine (ESU), K. V. Voshchynskyi, Kakhovska HES (2012, updated 2023) | document | https://esu.com.ua/article-11142 | public encyclopedia article, cited | dam type (concrete gravity spillway dam) and its length of 447 m in `web/data/flood/kakhovka/` | Yevhenii Kozlov |
+| Landsat 9 Collection 2 Level-2 (USGS) | dataset | https://www.usgs.gov/landsat-missions | public domain, "Landsat imagery courtesy of the U.S. Geological Survey" | flood extent at T+80.8 h behind the Kakhovka CSI in `web/data/flood/kakhovka/kakhovka.json` | Yevhenii Kozlov |
+| Ukrhydroenergo reservoir level readings, June 2023 (as reported in the media) | document | https://uhe.gov.ua | public statements, cited | reservoir drop at T+31 / 53 / 77 h against the Kakhovka members | Yevhenii Kozlov |
 | Kaggle | service | https://www.kaggle.com | Kaggle terms of use | CPU runs of the flood model for the 113 EU dams, the ensembles and Salto / Turano | Yevhenii Kozlov |
 | GHSL GHS-POP R2023A, 2020, 1 km | dataset | https://ghsl.jrc.ec.europa.eu | CC BY 4.0, "© European Union, 2023, JRC" | people in the flood zones and people with first water within 1 h in `web/data/flood/eu/index.json` (estimate) | Yevhenii Kozlov |
 | Global Dam Watch (GDW) v1.0 | dataset | https://www.globaldamwatch.org | CC BY 4.0 | location, height, crest length, volume, area, catchment and mean flow of each dam: inputs of `src/hydro/prepare.py` and the 113 EU dams in `web/data/flood/eu/` | Yevhenii Kozlov |

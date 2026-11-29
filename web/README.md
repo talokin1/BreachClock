@@ -110,6 +110,7 @@ sha256 of `src/hydro/hydro.py`. No page reads it yet.
 | `cems/{salto,turano}/` | `cems.png` (Copernicus EMS EMSN189), `matched.png` (ours with the CEMS breach), `worst.png` (earliest of 18 members), `compare.json` with towns and scores |
 | `malpasset/` | the Malpasset failure of 1959: `depth.png`, `arrival.png` on the local CADAM grid (not georeferenced), `malpasset.json` with transformer times and the high water marks P1 to P17 and S6 to S14 against our model |
 | `ppi/bimont.json` | Bimont dam: our arrival at the PPI points against the French PPI times |
+| `kakhovka/` | Kakhovka breach of 2023, hindcast on open data only (reservoir level 14.5 m from the Copernicus DEM, concrete spillway dam 447 m, 82 h, domain to the Dnipro mouth): `members/{label}/arrival.png`, `depth.png` for the 9 members, `envelope/` earliest, median, latest arrival and maximum depth, `steps/S1/` the envelope after the Sentinel-1 step of the narrowing, and `kakhovka.json` with the members, the validation against Sentinel-1, Sentinel-3 OLCI, the operator readings and Landsat 9, and the narrowing steps. An operator-level run will replace this dataset |
 
 Rasters use the encoding of `kakhovka/car/water.png`: `value = R * 256 + G`, alpha 0 where there is no value. Arrival is
 in minutes after the breach (Malpasset: seconds), depth in decimetres. Each layer entry in the JSON names its encoding.

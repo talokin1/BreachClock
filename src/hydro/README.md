@@ -126,6 +126,7 @@ EU batch.
 | Salto and Turano, Italy | the CEMS breach on our automatic configuration, and the earliest of 18 members | Copernicus EMS EMSN189 (HEC-RAS 2D on 0.5 m lidar), a model, not an observation | `web/data/flood/cems/` |
 | Malpasset, France, 1959 | the CADAM test: transformer shutdown times and high water marks | observations of the real event | `web/data/flood/malpasset/` |
 | Bimont, France | arrival at the PPI points | French PPI / DICRIM, a regulatory model of total failure | `web/data/flood/ppi/` |
+| Kakhovka, Ukraine, 2023 (hindcast) | 9 concrete members on open data only, reservoir level 14.5 m from the DEM, 82 h, domain to the Dnipro mouth | Sentinel-1, Sentinel-3 OLCI, operator reservoir readings, Landsat 9 | `web/data/flood/kakhovka/` |
 
 - Salto, CEMS breach: zone CSI 0.884, CSI at 1 h 40 min 0.756, median arrival difference +0.06 h. Turano: 0.873,
   0.748, +0.08 h. The earliest of 18 members arrives no later than CEMS on 94 % of the CEMS flood zone on both dams
@@ -135,6 +136,14 @@ EU batch.
 - 113 EU dams: QA ok 73, warn 33, fail 7. Without the 7 that fail: 11,484 km2 flooded, about 3.55 million people in the
   flood zones and 143 towns and villages with first water in less than 1 hour.
 - Bimont: the earliest ensemble member arrives no later than the PPI at 6 of 6 points.
+- Kakhovka, blind run with no calibration: the order of flooding is right (Oleshky at T+4.5 h before Ostriv in Kherson at
+  T+5.7 h, Hola Prystan at T+7.3 h; Kherson and Oleshky dry at the Sentinel-1 pass, as observed), but the front is at
+  39 to 41 km against 45 km observed at T+4.3 h (5 of 9 members have no front yet), every member is 3.5 to 9.4 points drier than the OLCI band at T+8.7 h,
+  the reservoir drops 1.25 / 2.05 / 2.84 m at T+31 / 53 / 77 h in the fastest member against at least 2.6 / 4.0 / 5.3 m
+  reported by the operator, and the Landsat 9 CSI at T+81 h is 0.31 to 0.46 (0.46 for the envelope). The narrowing
+  9 -> 4 (Sentinel-1) -> 1 (OLCI) -> 0 (operator levels) shows that the observations lie outside an ensemble built on the
+  DEM level of 14.5 m (more than 17 m in May 2023): open data alone underestimate Kakhovka, and the operator level is
+  the input that corrects it. An operator-level run will replace this dataset.
 
 ## Limits
 
