@@ -28,6 +28,9 @@
   const DEPTH = { unit: "dm", stops: [5, 10, 20, 50, 100],
     colours: ["#c6dbef", "#9ecae1", "#6baed6", "#3182bd", "#08519c", "#08306b"],
     text: ["under 0.5 m", "0.5 to 1 m", "1 to 2 m", "2 to 5 m", "5 to 10 m", "over 10 m"] };
+  const DURATION = { unit: "h", stops: [3, 6, 12, 24, 30],
+    colours: ["#fde0c5", "#f8b58b", "#f2855d", "#d9544d", "#a3305a", "#5c1a4a"],
+    text: ["under 3 h", "3 to 6 h", "6 to 12 h", "12 to 24 h", "24 to 30 h", "longer"] };
   const QA = { ok: "#111111", warn: "#b86e00", fail: "#9a9c9e" };
   const LAYER_NAMES = {
     arrival: "First water", depth: "Deepest water",
@@ -138,6 +141,7 @@
 
   function listView() {
     state.view = "list";
+    state.kFit = false;
     state.dam = null;
     state.plan = null;
     state.node = -1;
@@ -174,6 +178,8 @@
         <div class="checks" id="showcase" style="margin-top:12px">${show}</div></section>
       <section class="sec"><h2>How the model was checked</h2>
         <div class="checks" id="checks">${cems}
+          ${state.kakhovka ? `<a data-check="kakhovka"><b>Kakhovka, Ukraine, 2023: a real failure seen from space</b>
+            <span>Hindcast 2023. ${state.kakhovka.members.length} runs with the reservoir level of ${state.kakhovka.dam.reservoir_start_level_m} m, narrowed by Sentinel-1 and Sentinel-3, then compared with Landsat 9.</span></a>` : ""}
           <a data-check="malpasset"><b>Malpasset, France, 1959: a real failure</b>
             <span>Observed times at three transformers and high water marks. Our wave is about ${Math.abs(m.summary.dB_pct).toFixed(0)}% early at the far transformers; high water marks within ${m.summary.P_rmse_m} m (RMSE).</span></a>
           <a data-check="bimont"><b>${esc(b.dam)}, France: against the official plan (PPI)</b>
@@ -391,6 +397,63 @@
     legend(DEPTH, "Deepest water");
   }
 
+  // ---------- Kakhovka 2023: the flood model against what the satellites saw ----------
+  const K_LAYERS = [["earliest", "Earliest arrival", ARRIVAL], ["median", "Median arrival", ARRIVAL], ["latest", "Latest arrival", ARRIVAL],
+    ["depth", "Deepest water", DEPTH], ["flood_duration", "Hours under water", DURATION]];
+  const K_STEPS = { prior: "All runs", S1: "After Sentinel-1", S3: "After Sentinel-3" };
+  const hAfter = (h) => (h === null || h === undefined ? "dry" : `T+${f1(h)} h`);
+  function kakhovkaView(step, layer) {
+    const k = state.kakhovka;
+    if (!k) return listView();
+    state.view = "kakhovka";
+    document.body.dataset.view = "kakhovka";
+    const steps = k.narrowing.filter((s) => K_STEPS[s.step]);
+    const cur = steps.find((s) => s.step === step) || steps[steps.length - 1];
+    const lay = K_LAYERS.find((l) => l[0] === layer) || K_LAYERS[0];
+    state.kStep = cur.step;
+    state.kLayer = lay[0];
+    url(`check=kakhovka&step=${cur.step}&layer=${lay[0]}`);
+    $("switch").value = "check:kakhovka";
+    const layers = cur.layers || k.envelope.layers;
+    const btn = (attr, key, text, on) => `<button type="button" class="btn${on ? " on" : ""}" data-${attr}="${key}" aria-pressed="${on}">${esc(text)}</button>`;
+    const last = steps[steps.length - 1];
+    const points = k.points.map((p) => {
+      const a = cur.points[p.id];
+      return `<tr><td>${esc(p.name)}</td><td class="num"><b>${hAfter(a.earliest_h)}</b></td><td class="num">${hAfter(a.latest_h)}</td></tr>`;
+    }).join("");
+    const out = {};
+    for (const s of k.narrowing) for (const m of s.rejected) out[m] = K_STEPS[s.step] ? K_STEPS[s.step].replace("After ", "") : s.step;
+    const members = k.members.map((m) => `<tr><td>${esc(m.label)}</td><td class="num">${n0(m.q_peak_m3s)}</td>` +
+      `<td class="num">${m.s1_front_km === null ? "none" : n0(m.s1_front_km)}</td><td class="num">${f1(m.reservoir_drop_m["31"])}</td>` +
+      `<td>${out[m.label] ? `<span class="muted">out: ${esc(out[m.label])}</span>` : "<b>kept</b>"}</td></tr>`).join("");
+    const o = k.observations, c = k.comparison_operator_level;
+    const rules = k.narrowing.filter((s) => s.step !== "prior").map((s) => `<li>${esc(s.rule)}.</li>`).join("");
+    $("panel").innerHTML = `
+      <section class="sec"><button type="button" class="btn back" id="back">All dams</button>
+        <h1>Kakhovka, 2023</h1><p class="muted">${esc(k.event)}. <span class="qa">HINDCAST 2023</span></p>
+        <p class="small" style="margin-top:8px">${esc(k.note)}</p>
+        <div class="kpis"><div><b id="k-runs">${cur.active.length} of ${k.members.length}</b><span>runs left at this step</span></div>
+          <div><b>${f1(c.q_peak_thousand_m3s[0])} to ${f1(c.q_peak_thousand_m3s[1])}</b><span>peak flow, thousand m³/s</span></div>
+          <div><b>${f1(c.landsat_csi[0] * 100)} to ${f1(c.landsat_csi[1] * 100)}%</b><span>match with Landsat 9 at T+${f1(o.landsat9.t_h)} h (CSI)</span></div></div>
+        <div class="row" id="k-steps">${steps.map((s) => btn("kstep", s.step, K_STEPS[s.step], s === cur)).join("")}</div>
+        <div class="row" id="k-layers">${K_LAYERS.filter((l) => layers[l[0]]).map((l) => btn("klayer", l[0], l[1], l === lay)).join("")}</div>
+        <p class="muted small" style="margin-top:10px">${esc(cur.rule)}.</p></section>
+      <section class="sec"><h2>First water at four places</h2>
+        <table id="k-points"><thead><tr><th>Place</th><th class="num">Earliest run</th><th class="num">Latest run</th></tr></thead><tbody>${points}</tbody></table>
+        <p class="muted small" style="margin-top:10px">${esc(k.first_water_rule)}, over the ${cur.active.length} runs of this step.</p></section>
+      <section class="sec"><h2>The runs and what the satellites left of them</h2>
+        <table id="k-members"><thead><tr><th>Run</th><th class="num">Peak, m³/s</th><th class="num">Front at T+${f1(o.sentinel1.t_h)} h, km</th><th class="num">Reservoir drop at T+31 h, m</th><th></th></tr></thead><tbody>${members}</tbody></table>
+        <p class="muted small" style="margin-top:10px">Sentinel-1 saw the front ${n0(o.sentinel1.front_km)} km from the dam. The operator reported a drop of at least ${o.operator_reservoir_drop_m_at_least["31"]} m at T+31 h.</p>
+        <ul class="reasons">${rules}</ul></section>
+      <section class="sec"><h2>What the check says</h2><p class="small" id="k-summary">${esc(k.summary)}</p>
+        <p class="muted small">${esc(k.setup)}.</p>
+        <p class="muted small">The deadlines and routes of the <a href="../console/">operator console</a> come from the routing module's own flood run of this event, not from this one.</p></section>`;
+    showFlood(`${DATA}/kakhovka/${cur.layers_path}${layers[lay[0]].file}`, k.bounds, lay[2], `${lay[1]}: ${K_STEPS[cur.step]}`);
+    setTowns(k.points);
+    state.map.setLayoutProperty("dams", "visibility", "none");
+    if (state.kFit !== true) { fit(k.bounds); state.kFit = true; }
+  }
+
   function bimontView() {
     state.view = "bimont";
     document.body.dataset.view = "bimont";
@@ -419,7 +482,11 @@
     const layer = e.target.closest("[data-layer]");
     if (layer) { state.layer = layer.dataset.layer; return renderDam(); }
     const check = e.target.closest("[data-check]");
-    if (check) return check.dataset.check === "malpasset" ? malpassetView() : bimontView();
+    if (check) return check.dataset.check === "malpasset" ? malpassetView() : check.dataset.check === "kakhovka" ? kakhovkaView() : bimontView();
+    const ks = e.target.closest("[data-kstep]");
+    if (ks) return kakhovkaView(ks.dataset.kstep, state.kLayer);
+    const kl = e.target.closest("[data-klayer]");
+    if (kl) return kakhovkaView(state.kStep, kl.dataset.klayer);
     const dam = e.target.closest("[data-gid]");
     if (dam) return openDam(Number(dam.dataset.gid));
   });
@@ -429,6 +496,7 @@
   $("switch").addEventListener("change", (e) => {
     const v = e.target.value;
     if (v === "kakhovka") location.href = "../console/";
+    else if (v === "check:kakhovka") kakhovkaView();
     else if (v === "all") listView();
     else if (v.startsWith("dam:")) openDam(Number(v.slice(4)));
   });
@@ -443,6 +511,7 @@
       J(`${DATA}/ppi/bimont.json`), J(`${DATA}/cems/salto/compare.json`), J(`${DATA}/cems/turano/compare.json`),
       J(`${DATA}/routes/index.json`).catch(() => ({}))]);
     state.routes = routes;
+    state.kakhovka = await J(`${DATA}/kakhovka/kakhovka.json`).catch(() => null);
     const ensembles = await Promise.all(index.dams.map((d) => J(`${DATA}/${d.path}ensemble.json`)));
     Object.assign(state, { eu, malpasset, bimont });
     for (const d of eu.dams) state.byGid[d.gid] = d;
@@ -450,11 +519,13 @@
     state.cems[salto.gid] = { ...salto, slug: "salto" };
     state.cems[turano.gid] = { ...turano, slug: "turano" };
     $("switch").innerHTML = `<option value="">Places and dams</option><option value="kakhovka">Kakhovka dam, operator console</option>` +
+      (state.kakhovka ? `<option value="check:kakhovka">Kakhovka 2023, flood model check</option>` : "") +
       `<optgroup label="Other dams">` + FEATURED.filter((g) => state.byGid[g]).map((g) =>
         `<option value="dam:${g}">${esc(state.byGid[g].name)}, ${esc(state.byGid[g].country)}</option>`).join("") +
       `<option value="all">All ${eu.dams.length} dams in the EU</option></optgroup>`;
     await initMap();
     if (params.get("check") === "malpasset") malpassetView();
+    else if (params.get("check") === "kakhovka") kakhovkaView(params.get("step"), params.get("layer"));
     else if (params.get("check") === "bimont") bimontView();
     else if (params.get("dam")) {
       const lat = Number(params.get("lat")), lon = Number(params.get("lon"));

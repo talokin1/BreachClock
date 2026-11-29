@@ -350,3 +350,25 @@ def test_dams_page_shows_the_way_to_safe_ground_on_another_dam(browser, web_serv
         assert not errors
     finally:
         ctx.close()
+
+
+def test_dams_page_shows_the_kakhovka_hindcast_of_the_flood_model(browser, web_server):
+    import json
+    k = json.loads((WEB / "data" / "flood" / "kakhovka" / "kakhovka.json").read_text("utf-8"))
+    assert k["label"] == "hindcast 2023"
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    try:
+        page.goto(f"{web_server}/dams/?check=kakhovka&tiles=0")
+        page.wait_for_selector("body[data-ready='1'][data-view='kakhovka']", timeout=60000)
+        assert "HINDCAST 2023" in page.text_content("#panel")
+        last = [s for s in k["narrowing"] if s["step"] == "S3"][0]
+        assert page.text_content("#k-runs") == f"{len(last['active'])} of {len(k['members'])}"
+        assert len(page.query_selector_all("#k-members tbody tr")) == len(k["members"])
+        assert len(page.query_selector_all("#k-points tbody tr")) == len(k["points"])
+        page.wait_for_function("document.body.dataset.flood.includes('kakhovka/steps/S3/earliest.png')")
+        page.click("[data-kstep='prior']")
+        page.click("[data-klayer='flood_duration']")
+        page.wait_for_function("document.body.dataset.flood.includes('kakhovka/envelope/duration.png')")
+        assert page.text_content("#k-runs") == f"{len(k['members'])} of {len(k['members'])}"
+    finally:
+        page.close()

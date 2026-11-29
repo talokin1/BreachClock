@@ -126,3 +126,12 @@ driving plan only, no example places and no operator areas, and is labelled "scr
 The home is kept per dam (`bc.home.<gid>`); a dam opened for the first time starts on a flooded street in the
 middle of the flood. "Automatic" names another dam of the list when the device is within 80 km of it and outside
 the open plan.
+
+## Kakhovka 2023 on the dams page
+
+`dams/?check=kakhovka` shows the flood model's hindcast of the 2023 breach from `data/flood/kakhovka/`
+(reservoir level 17.0 m, nine runs): the envelope of all runs, of the runs left after Sentinel-1 and after
+Sentinel-3 (`step=prior|S1|S3`), as earliest, median or latest arrival, deepest water or hours under water
+(`layer=`), first water at four places, the runs with what rejected them, and the summary of the check. Every
+number is read from `kakhovka.json`. The console's deadlines and routes still come from the routing module's own
+flood run in `data/kakhovka/`.
