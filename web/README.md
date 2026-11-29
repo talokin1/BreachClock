@@ -92,7 +92,12 @@ The site address is https://talokin1.github.io/BreachClock/.
 113 EU dams (`eu/index.json`, one arrival and one depth raster per dam), the 9 member ensembles of 5 dams
 (`showcase/`), the comparison with Copernicus EMS EMSN189 for Salto and Turano (`cems/`), the Malpasset failure of
 1959 (`malpasset/`) and the French PPI of Bimont (`ppi/`). Rasters hold `value = R * 256 + G` (minutes, seconds for
-Malpasset, decimetres for depth); the page paints them in bands and computes nothing. `?dam=4012` opens one dam,
+Malpasset, decimetres for depth); the page paints them in bands and computes nothing. For the seven dams of the header list, `routes/{gid}.json` holds a simplified road plan in the format of the
+Kakhovka `index.json`, built by `scripts/dam_routes.py` from the earliest arrival raster and OpenStreetMap roads:
+a road closes at first water (0.15 m), safe ground is dry ground 500 m beyond the flood, the deadline is the
+latest departure that reaches it minus 15 minutes. It is not the routing module, which needs the depth snapshots
+of every member. A click on the map shows the way to safe ground with the same search as the console
+(`shared/plan.js`); `?dam=4012&lat=42.40&lon=12.86` opens a dam with a place. `?dam=4012` opens one dam,
 `?check=malpasset` and `?check=bimont` the two checks without a map layer. `data/flood/kakhovka/` is not shown on a page.
 
 ## Damage page
@@ -103,3 +108,9 @@ where the method has no skill. Every number is read from `data/damage/poland_202
 `data/damage/kakhovka_2023.json`, which are cut from the result summaries of the runs
 without computing anything. The two figures are copied from the same folder. Kakhovka is shown as totals
 per settlement on the right bank only.
+
+## Location in the resident app
+
+Two buttons under the map: "On the map" (tap a point) and "Automatic" (the device position, through the
+browser's geolocation; the place then follows the device). A position outside the plan, or a refused permission,
+is said in words and the place on screen stays.

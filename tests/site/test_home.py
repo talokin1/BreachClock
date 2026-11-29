@@ -226,6 +226,8 @@ def test_dams_page_lists_the_eu_dams_and_opens_one_with_its_layers(browser, web_
 
         # Salto: the model next to Copernicus EMS, layer by layer
         page.click(f"#dams tr[data-gid='{salto['gid']}']")
+        page.wait_for_function("document.body.dataset.flood.endsWith('worst.png')", timeout=30000)
+        page.click("[data-layer='cems']")
         page.wait_for_function("document.body.dataset.flood.endsWith('cems.png')", timeout=30000)
         assert page.text_content("#dam-name").strip().startswith("Salto")
         assert [b.get_attribute("data-layer") for b in page.query_selector_all("#layers .btn")] == [
@@ -280,6 +282,71 @@ def test_dams_page_opens_an_ensemble_a_failed_run_and_the_two_checks(browser, we
         assert len(page.query_selector_all("#dams tbody tr")) == 113
         page.click("#demo-home")
         page.wait_for_selector("#open-console")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_dams_page_switches_between_dams_from_the_header_and_back_to_kakhovka(browser, web_server):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(f"{web_server}/dams/?dam=4012&tiles=0")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        assert page.is_visible("#switch")
+        assert page.evaluate("document.querySelector('#switch').value") == "dam:4012"
+        values = page.eval_on_selector_all("#switch option", "os => os.map(o => o.value)")
+        assert values[1] == "kakhovka" and values[-1] == "all" and len([v for v in values if v.startswith("dam:")]) == 7
+        # on to another dam, without going back to the list
+        page.select_option("#switch", "dam:3866")
+        page.wait_for_function("document.querySelector('#dam-name').textContent.trim().startsWith('Monteynard')", timeout=30000)
+        assert "dam=3866" in page.url
+        page.select_option("#switch", "all")
+        assert len(page.query_selector_all("#dams tbody tr")) == 113
+        page.select_option("#switch", "kakhovka")
+        page.wait_for_url(re.compile(r"/console/"), timeout=30000)
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_dams_page_shows_the_way_to_safe_ground_on_another_dam(browser, web_server):
+    import json
+    plan = json.loads((WEB / "data" / "flood" / "routes" / "4012.json").read_text("utf-8"))
+    n, meta = plan["index"]["nodes"], plan["meta"]
+    assert meta["margin_s"] == 900 and meta["safe_buffer_m"] == 500 and meta["synthetic"] is False
+    # a flooded road point with time to leave, and a safe one
+    i = max((k for k in range(len(n["lat"])) if n["deadline"][k]), key=lambda k: n["deadline"][k] if n["deadline"][k] < 7200 else 0)
+    safe = n["safe"].index(1)
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(f"{web_server}/dams/?dam=4012&lat={n['lat'][i]}&lon={n['lon'][i]}&tiles=0")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        page.wait_for_selector("body[data-plan='4012']", timeout=60000)
+        assert page.get_attribute("body", "data-route") == "leave"
+        d = n["deadline"][i]
+        assert page.text_content("#route-deadline").strip() == f"T+{d // 3600}:{d % 3600 // 60:02d}"
+        assert "km" in page.text_content("#route-via") and "by car" in page.text_content("#route-via")
+        rule = page.text_content("#route-rule")
+        assert "Simplified plan" in rule and "has not been run for this dam" in rule and "OpenStreetMap" in rule
+        # later than the last moment to leave, the same place has no road out
+        page.evaluate("s => { const el = document.querySelector('#route-time'); el.value = s; el.dispatchEvent(new Event('input', {bubbles: true})); }",
+                      (d + meta["margin_s"]) // 300 * 300 + 600)
+        assert page.get_attribute("body", "data-route") in ("nowhere", "last")
+        # a place on safe ground says so
+        page.goto(f"{web_server}/dams/?dam=4012&lat={n['lat'][safe]}&lon={n['lon'][safe]}&tiles=0")
+        page.wait_for_selector("body[data-plan='4012']", timeout=60000)
+        assert page.text_content("#route-deadline").strip() == "Safe ground"
+        # a dam without a road plan has no route section
+        page.goto(f"{web_server}/dams/?dam=1321&tiles=0")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        page.wait_for_timeout(500)
+        assert page.query_selector("#route-sec") is None
         assert not errors
     finally:
         ctx.close()

@@ -429,3 +429,51 @@ def test_band_clock_names_the_day_after_the_day_of_the_breach(browser, web_serve
         assert text(page, "#band-clock") == "12:25"
     finally:
         ctx.close()
+
+
+# ---------- your location: on the map, or automatic ----------
+
+KHERSON = (46.62083, 32.57374)
+
+
+def test_location_has_two_buttons_and_automatic_uses_the_device_position(browser, web_server):
+    ctx, page = open_app(browser, web_server, geolocation=KHERSON)
+    try:
+        assert page.is_visible("#btn-loc-map") and page.is_visible("#btn-loc-auto")
+        assert page.get_attribute("body", "data-loc") == "map"
+        before = page.text_content("#card").strip()
+        page.click("#btn-loc-auto")
+        page.wait_for_function("document.body.dataset.loc === 'auto' && !document.querySelector('#loc-msg').hidden"
+                               " && document.querySelector('#loc-msg').textContent.includes('GNSS')", timeout=15000)
+        assert page.get_attribute("#btn-loc-auto", "aria-pressed") == "true"
+        # the card now answers for the street under the device, in Kherson
+        page.wait_for_function("t => document.querySelector('#card').textContent.trim() !== t", arg=before, timeout=15000)
+        assert "Дорофєєва" in page.text_content("body")
+        # choosing on the map takes over again
+        page.click("#btn-loc-map")
+        assert page.get_attribute("#btn-loc-map", "aria-pressed") == "true"
+        assert page.get_attribute("#btn-loc-auto", "aria-pressed") == "false"
+        assert page.get_attribute("body", "data-loc") == "map"
+        assert page.has_attribute("body", "data-picking") if hasattr(page, "has_attribute") else page.evaluate("document.body.hasAttribute('data-picking')")
+    finally:
+        ctx.close()
+
+
+def test_automatic_location_outside_the_plan_or_refused_says_so_and_keeps_the_place(browser, web_server):
+    ctx, page = open_app(browser, web_server, geolocation=(50.45, 30.5))
+    try:
+        before = page.text_content("#card").strip()
+        page.click("#btn-loc-auto")
+        page.wait_for_function("document.querySelector('#loc-msg').textContent.includes('outside the area of this plan')", timeout=15000)
+        assert page.get_attribute("#btn-loc-auto", "aria-pressed") == "false"
+        assert page.text_content("#card-left").strip() == "23min"
+    finally:
+        ctx.close()
+    ctx, page = open_app(browser, web_server)
+    try:
+        page.click("#btn-loc-auto")
+        page.wait_for_function("document.querySelector('#loc-msg').textContent.includes('not available')", timeout=30000)
+        assert page.get_attribute("#btn-loc-auto", "aria-pressed") == "false"
+        assert page.text_content("#card-left").strip() == "23min"
+    finally:
+        ctx.close()

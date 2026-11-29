@@ -35,7 +35,9 @@
     cems: "Copernicus EMS", matched: "Ours, same breach", worst: "Ours, earliest of 18",
   };
 
-  const state = { eu: null, byGid: {}, showcase: {}, cems: {}, malpasset: null, bimont: null,
+  // The dams of the header list: the ones with an ensemble or a check, which also have roads.
+  const FEATURED = [3866, 3798, 4043, 1350, 3737, 4012, 4018];
+  const state = { routes: {}, plan: null, planGid: null, node: -1, t: 0, eu: null, byGid: {}, showcase: {}, cems: {}, malpasset: null, bimont: null,
     map: null, view: "list", dam: null, layer: "arrival", country: "", extra: null };
 
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -106,6 +108,22 @@
         "circle-color": ["match", ["get", "qa"], "ok", QA.ok, "warn", QA.warn, QA.fail],
         "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
       map.on("click", "dams", (e) => openDam(e.features[0].properties.gid));
+      // the way to safe ground from the clicked place, where the dam has a road plan
+      map.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: "route-casing", type: "line", source: "route", filter: ["==", ["geometry-type"], "LineString"],
+        layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 9 } });
+      map.addLayer({ id: "route", type: "line", source: "route", filter: ["==", ["geometry-type"], "LineString"],
+        layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#111111", "line-width": 5 } });
+      map.addLayer({ id: "route-ends", type: "circle", source: "route", filter: ["==", ["geometry-type"], "Point"], paint: {
+        "circle-radius": ["case", ["==", ["get", "end"], 1], 6, 8],
+        "circle-color": ["case", ["==", ["get", "end"], 1], "#111111", "#ffffff"],
+        "circle-stroke-color": ["case", ["==", ["get", "end"], 1], "#ffffff", "#111111"],
+        "circle-stroke-width": ["case", ["==", ["get", "end"], 1], 2, 4] } });
+      map.on("click", (e) => {
+        if (state.view !== "dam" || !state.plan) return;
+        if (map.queryRenderedFeatures(e.point, { layers: ["dams"] }).length) return;
+        selectPoint(e.lngLat.lat, e.lngLat.lng);
+      });
       map.on("mouseenter", "dams", () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", "dams", () => { map.getCanvas().style.cursor = ""; });
       resolve();
@@ -121,6 +139,11 @@
   function listView() {
     state.view = "list";
     state.dam = null;
+    state.plan = null;
+    state.node = -1;
+    if (state.map.getSource("route")) drawRoute(null);
+    $("switch").value = "";
+    document.body.dataset.plan = "";
     document.body.dataset.view = "list";
     url("");
     const eu = state.eu, qa = eu.qa_counts;
@@ -171,7 +194,94 @@
     return out;
   }
 
-  function openDam(gid, layer) {
+  // ---------- the way to safe ground ----------
+  const NEAR_M = 1500; // a click farther than this from every road of the plan gets no answer
+  function drawRoute(c) {
+    const features = [];
+    if (c) {
+      features.push({ type: "Feature", properties: { end: 0 }, geometry: { type: "Point", coordinates: c.lonlat } });
+      if (c.coords.length > 1) {
+        features.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: c.coords } });
+        features.push({ type: "Feature", properties: { end: 1 }, geometry: { type: "Point", coordinates: c.coords[c.coords.length - 1] } });
+      }
+    }
+    if (state.map.getSource("route")) state.map.getSource("route").setData({ type: "FeatureCollection", features });
+  }
+  function answer() {
+    return state.plan && state.node >= 0 ? state.plan.answer(state.node, state.t) : null;
+  }
+  function routeCard() {
+    const plan = state.plan, c = answer();
+    if (!c) return state.node === -2
+      ? `<p class="muted small" id="route-none">No road of this plan is near that point. Click closer to the flood.</p>`
+      : `<p class="muted small" id="route-hint">Click any place on the map to see the way to safe ground and when to leave.</p>`;
+    const T = BC.fmtT, name = c.street || "Unnamed road";
+    const first = plan.n.deadline[c.node] === null ? null : c.deadline;
+    let body;
+    if (c.kind === "safe") body = `<p class="leave"><b id="route-deadline">Safe ground</b></p><p class="muted small">At least ${plan.meta.safe_buffer_m} m beyond the flood of this run.</p>`;
+    else if (c.kind === "dry") body = `<p class="leave"><b id="route-deadline">Stay ready</b></p><p class="muted small">The water of this run does not reach this road.</p>`;
+    else if (c.kind === "nowhere" || c.kind === "stay") body = `<p class="leave"><b id="route-deadline" class="act">No road out</b></p>` +
+      `<p class="muted small">At ${T(state.t)} every road from here to safe ground is under water.${first !== null ? ` The way out closed at ${T(first + plan.meta.margin_s)}.` : ""} Go up and wait for rescue.</p>`;
+    else {
+      const travel = c.travelS < 60 ? "under 1 min" : BC.fmtDuration(c.travelS);
+      body = `<p class="leave"><span>Leave by</span><b id="route-deadline" class="${c.kind === "last" ? "act" : ""}">${T(c.deadline)}</b></p>` +
+        (c.kind === "last" ? `<p class="muted small">Past the deadline. The route still works at ${T(state.t)}, but barely.</p>` : "") +
+        `<p class="small" id="route-via">Via ${esc(c.names.slice(0, 4).join(", ") || "the route on the map")}${c.names.length > 4 ? " and on" : ""}. ` +
+        `${(c.lengthM / 1000).toFixed(1)} km, ${esc(travel)} by car.</p>` +
+        (c.bottleneck ? `<p class="small">Closes first: <b>${esc(c.bottleneck.name || "unnamed road")}</b> at ${T(c.bottleneck.t)}.</p>` : "");
+    }
+    return `<h2 id="route-street" data-kind="${c.kind}">${esc(name)}</h2>${body}`;
+  }
+  function routeSection() {
+    const plan = state.plan;
+    if (!plan) return "";
+    const max = Math.ceil((plan.meta.last_close_s || 3600) / 300) * 300;
+    return `<section class="sec" id="route-sec"><h2>The way to safe ground</h2>
+      <div class="timerow"><label class="small muted" for="route-time">Moment after the breach</label>
+        <input type="range" id="route-time" min="0" max="${max}" step="300" value="${Math.min(state.t, max)}"><b id="route-t">${BC.fmtT(state.t)}</b></div>
+      <div id="route-card">${routeCard()}</div>
+      <p class="muted small" style="margin-top:12px" id="route-rule">Simplified plan on ${esc(plan.meta.raster)}: a road closes when first water (0.15 m) reaches it,
+        safe ground is dry ground ${plan.meta.safe_buffer_m} m beyond the flood, and the deadline keeps ${plan.meta.margin_s / 60} minutes in hand.
+        The full routing model, as for Kakhovka, has not been run for this dam. Roads © OpenStreetMap contributors.</p></section>`;
+  }
+  function updateRoute() {
+    const c = answer();
+    drawRoute(c);
+    const card = $("route-card");
+    if (card) card.innerHTML = routeCard();
+    if ($("route-t")) $("route-t").textContent = BC.fmtT(state.t);
+    document.body.dataset.route = c ? c.kind : "";
+  }
+  // the whole route in view, close enough to read the streets
+  function showRoute() {
+    const c = answer();
+    if (!c) return;
+    const pts = c.coords.length > 1 ? c.coords : [c.lonlat];
+    let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity;
+    for (const [x, y] of pts) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+    state.map.fitBounds([[w, s], [e, n]], { padding: 90, maxZoom: 15, duration: 600 });
+  }
+  function selectPoint(lat, lon) {
+    const near = state.plan.nearest(lat, lon, 1);
+    state.node = near.metres > NEAR_M ? -2 : near.index;
+    updateRoute();
+    if (state.map.getZoom() < 12) showRoute();
+    const sec = $("route-sec");
+    if (sec) sec.scrollIntoView({ block: "nearest" });
+  }
+  async function loadPlan(gid) {
+    state.plan = null;
+    state.planGid = null;
+    state.node = -1;
+    state.t = 0;
+    if (!state.routes[gid]) return;
+    const file = await BC.getJSON(`${DATA}/routes/${gid}.json`);
+    if (!state.dam || state.dam.gid !== gid) return; // another dam was opened meanwhile
+    state.plan = new BC.Plan(file.meta, file.index);
+    state.planGid = gid;
+  }
+
+  function openDam(gid, layer, point) {
     const d = state.byGid[gid];
     if (!d) return listView();
     state.view = "dam";
@@ -179,9 +289,23 @@
     document.body.dataset.view = "dam";
     const layers = layersOf(d);
     const s = state.showcase[d.gid], c = state.cems[d.gid];
-    state.layer = layers.find((l) => l.key === layer) ? layer : c ? "cems" : s ? "earliest" : "arrival";
+    // by default the layer the road plan is built on: the earliest arrival of the ensemble
+    state.layer = layers.find((l) => l.key === layer) ? layer : c ? "worst" : s ? "earliest" : "arrival";
     url(`dam=${d.gid}`);
+    $("switch").value = FEATURED.includes(d.gid) ? `dam:${d.gid}` : "";
+    state.plan = null;
+    state.node = -1;
+    drawRoute(null);
     renderDam();
+    document.body.dataset.plan = "";
+    loadPlan(d.gid).then(() => {
+      if (!state.plan || state.planGid !== d.gid) return;
+      if (point) state.node = state.plan.nearest(point[0], point[1], 1).index;
+      renderDam();
+      updateRoute();
+      if (point) showRoute();
+      document.body.dataset.plan = String(d.gid);
+    }).catch(() => { /* the dam keeps its flood layers without routes */ });
     if (d.bounds) fit(d.bounds); else state.map.easeTo({ center: [d.lon, d.lat], zoom: 10 });
   }
 
@@ -225,6 +349,7 @@
           <dt>First water under 1 h</dt><dd>${n0(d.pop_first_water_lt1h)} people (estimate)</dd>
         </dl>
         ${layers.length ? `<div class="row" id="layers">${buttons}</div>` : `<p class="muted small" style="margin-top:10px">This run flooded nothing, so there is no map.</p>`}</section>
+      ${routeSection()}
       ${stats}
       <section class="sec">${towns}</section>`;
     if (active) showFlood(active.file, active.bounds, active.ramp, LAYER_NAMES[active.key]); else showFlood(null);
@@ -298,25 +423,43 @@
     const dam = e.target.closest("[data-gid]");
     if (dam) return openDam(Number(dam.dataset.gid));
   });
+  $("panel").addEventListener("input", (e) => {
+    if (e.target.id === "route-time") { state.t = Number(e.target.value); updateRoute(); }
+  });
+  $("switch").addEventListener("change", (e) => {
+    const v = e.target.value;
+    if (v === "kakhovka") location.href = "../console/";
+    else if (v === "all") listView();
+    else if (v.startsWith("dam:")) openDam(Number(v.slice(4)));
+  });
   $("panel").addEventListener("change", (e) => {
     if (e.target.id === "country") { state.country = e.target.value; listView(); }
   });
 
   async function start() {
     const J = BC.getJSON;
-    const [eu, index, malpasset, bimont, salto, turano] = await Promise.all([
+    const [eu, index, malpasset, bimont, salto, turano, routes] = await Promise.all([
       J(`${DATA}/eu/index.json`), J(`${DATA}/showcase/index.json`), J(`${DATA}/malpasset/malpasset.json`),
-      J(`${DATA}/ppi/bimont.json`), J(`${DATA}/cems/salto/compare.json`), J(`${DATA}/cems/turano/compare.json`)]);
+      J(`${DATA}/ppi/bimont.json`), J(`${DATA}/cems/salto/compare.json`), J(`${DATA}/cems/turano/compare.json`),
+      J(`${DATA}/routes/index.json`).catch(() => ({}))]);
+    state.routes = routes;
     const ensembles = await Promise.all(index.dams.map((d) => J(`${DATA}/${d.path}ensemble.json`)));
     Object.assign(state, { eu, malpasset, bimont });
     for (const d of eu.dams) state.byGid[d.gid] = d;
     for (const s of ensembles) state.showcase[s.gid] = s;
     state.cems[salto.gid] = { ...salto, slug: "salto" };
     state.cems[turano.gid] = { ...turano, slug: "turano" };
+    $("switch").innerHTML = `<option value="">Places and dams</option><option value="kakhovka">Kakhovka dam, operator console</option>` +
+      `<optgroup label="Other dams">` + FEATURED.filter((g) => state.byGid[g]).map((g) =>
+        `<option value="dam:${g}">${esc(state.byGid[g].name)}, ${esc(state.byGid[g].country)}</option>`).join("") +
+      `<option value="all">All ${eu.dams.length} dams in the EU</option></optgroup>`;
     await initMap();
     if (params.get("check") === "malpasset") malpassetView();
     else if (params.get("check") === "bimont") bimontView();
-    else if (params.get("dam")) openDam(Number(params.get("dam")), params.get("layer"));
+    else if (params.get("dam")) {
+      const lat = Number(params.get("lat")), lon = Number(params.get("lon"));
+      openDam(Number(params.get("dam")), params.get("layer"), params.get("lat") && Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : null);
+    }
     else listView();
     document.body.dataset.ready = "1";
   }

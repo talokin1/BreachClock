@@ -6,8 +6,8 @@
   <meta name="description" content="BreachClock. Dam breach plans that tell every street when to leave and which road to take. Works offline.">
   <title>BreachClock</title>
   <link rel="icon" href="citizen/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="shared/tokens.css?v=16">
-  <link rel="stylesheet" href="home.css?v=16">
+  <link rel="stylesheet" href="shared/tokens.css?v=17">
+  <link rel="stylesheet" href="home.css?v=17">
 </head>
 <body>
   <header class="top">
@@ -150,6 +150,8 @@
           <span>The same model on open data for every dam: where a failure reaches people fastest, with the runs that failed the checks marked.</span></a>
         <a href="dams/?dam=4012"><b>Salto, Italy, against Copernicus EMS</b>
           <span>Our first water next to the Copernicus EMS dam break study, town by town. Also Malpasset 1959 and the French plan for Bimont.</span></a>
+        <a href="dams/?dam=4012&amp;lat=42.4035&amp;lon=12.859"><b>Rieti, below the Salto dam: when to leave</b>
+          <span>Click any place near seven other dams: the way to safe ground and the time to leave, on a simplified road plan.</span></a>
         <a href="damage/"><b>After the flood: damage from Sentinel</b>
           <span>Which buildings to check first, from free Sentinel scenes, scored against the Copernicus EMS grading. With the case where it does not work.</span></a>
         <a href="citizen/"><b>Resident app, 23 minutes left</b>
@@ -170,7 +172,7 @@
     <a href="https://github.com/talokin1/BreachClock">Source and attribution</a>
   </footer>
 
-  <script src="shared/cases.js?v=16"></script>
+  <script src="shared/cases.js?v=17"></script>
   <script>
     document.getElementById("case-grid").innerHTML = (window.BC_CASES || []).map(function (c) {
       return '<div class="case" data-case="' + c.id + '"><span class="kind k-' + c.kind + '"></span><b>' + c.title + '</b>' +

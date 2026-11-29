@@ -1,0 +1,58 @@
+{
+ "1350": {
+  "nodes": 33186,
+  "edges": 39624,
+  "nodes_flooded": 5290,
+  "nodes_safe": 19475,
+  "edges_closing": 6571,
+  "raster": "earliest arrival of 9 ensemble members"
+ },
+ "3737": {
+  "nodes": 45558,
+  "edges": 52264,
+  "nodes_flooded": 4663,
+  "nodes_safe": 25476,
+  "edges_closing": 6045,
+  "raster": "earliest arrival of 9 ensemble members"
+ },
+ "3798": {
+  "nodes": 14785,
+  "edges": 17649,
+  "nodes_flooded": 7702,
+  "nodes_safe": 4319,
+  "edges_closing": 9632,
+  "raster": "earliest arrival of 9 ensemble members"
+ },
+ "3866": {
+  "nodes": 46805,
+  "edges": 54317,
+  "nodes_flooded": 25477,
+  "nodes_safe": 12486,
+  "edges_closing": 31039,
+  "raster": "earliest arrival of 9 ensemble members"
+ },
+ "4012": {
+  "nodes": 13695,
+  "edges": 16685,
+  "nodes_flooded": 3350,
+  "nodes_safe": 6022,
+  "edges_closing": 4576,
+  "raster": "earliest arrival of 18 ensemble members"
+ },
+ "4018": {
+  "nodes": 12354,
+  "edges": 15069,
+  "nodes_flooded": 1930,
+  "nodes_safe": 6310,
+  "edges_closing": 2630,
+  "raster": "earliest arrival of 18 ensemble members"
+ },
+ "4043": {
+  "nodes": 16430,
+  "edges": 21449,
+  "nodes_flooded": 5865,
+  "nodes_safe": 5409,
+  "edges_closing": 8156,
+  "raster": "earliest arrival of 9 ensemble members"
+ }
+}

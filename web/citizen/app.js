@@ -41,6 +41,8 @@
     fix: null,        // [lon, lat] from the device GNSS
     clock: null,      // () => seconds since the breach, or null before an event
     picking: false,
+    auto: false,          // the place follows the device position
+    locMsg: "",
     outside: false,   // the home is farther than FAR_AWAY_M from every road of the plan
     sheetBefore: false,
     steps: false,
@@ -369,6 +371,9 @@
     map.on("click", (ev) => {
       if (!state.picking) return;
       state.picking = false;
+      state.auto = false;
+      state.locMsg = "";
+      updateLoc();
       setHome({ lat: ev.lngLat.lat, lon: ev.lngLat.lng });
     });
   }
@@ -540,10 +545,56 @@
     st.dataset.mode = atHome ? "home" : "gnss";
   }
 
+  // ---------- your location: chosen on the map, or automatic from the device ----------
+  function updateLoc() {
+    $("btn-loc-map").setAttribute("aria-pressed", String(state.picking));
+    $("btn-loc-auto").setAttribute("aria-pressed", String(state.auto));
+    $("btn-loc-map").textContent = state.picking ? "Tap the map" : "On the map";
+    $("loc-msg").textContent = state.locMsg;
+    $("loc-msg").hidden = !state.locMsg;
+    document.body.dataset.loc = state.auto ? "auto" : "map";
+  }
+  // The place becomes the device position, when that is inside the plan.
+  function followFix() {
+    if (!state.auto || !state.fix || !state.plan) return;
+    const [lon, lat] = state.fix;
+    if (state.plan.nearest(lat, lon, 1).metres > FAR_AWAY_M) {
+      state.auto = false;
+      state.locMsg = "Your position is outside the area of this plan. Choose a point on the map.";
+      return updateLoc();
+    }
+    const moved = !state.home || Math.hypot((state.home.lon - lon) * Math.cos((lat * Math.PI) / 180), state.home.lat - lat) * 111320 > 30;
+    state.locMsg = "Location from your device (GNSS, Galileo). It is not sent anywhere.";
+    updateLoc();
+    if (moved) setHome({ lat, lon });
+  }
+  function useDevicePosition() {
+    state.picking = false;
+    if (!("geolocation" in navigator)) {
+      state.locMsg = "This device gives no position. Choose a point on the map.";
+      return updateLoc();
+    }
+    state.auto = true;
+    state.locMsg = "Waiting for your position…";
+    updateLoc();
+    render();
+    if (state.fix) followFix();
+    navigator.geolocation.getCurrentPosition(
+      (p) => { state.fix = [p.coords.longitude, p.coords.latitude]; updatePosition(); followFix(); },
+      () => {
+        if (!state.auto || state.fix) return;
+        state.auto = false;
+        state.locMsg = "The position is not available. Allow location for this page, or choose a point on the map.";
+        updateLoc();
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
+    );
+  }
+
   function startGnss() {
     if (!("geolocation" in navigator)) return;
     navigator.geolocation.watchPosition(
-      (p) => { state.fix = [p.coords.longitude, p.coords.latitude]; updatePosition(); },
+      (p) => { state.fix = [p.coords.longitude, p.coords.latitude]; updatePosition(); followFix(); },
       () => { updatePosition(); },
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 },
     );
@@ -689,7 +740,19 @@
       $("places").hidden = true;
       useMoment(state.sheetBefore);
       state.picking = true;
+      state.auto = false;
+      state.locMsg = "";
+      updateLoc();
       document.body.dataset.showMap = "1";
+      render();
+      $("mapwrap").scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (b.id === "btn-loc-auto") return useDevicePosition();
+    if (b.id === "btn-loc-map") {
+      state.picking = !state.picking;
+      if (state.picking) { state.auto = false; state.locMsg = ""; document.body.dataset.showMap = "1"; }
+      updateLoc();
       render();
       $("mapwrap").scrollIntoView({ block: "nearest" });
       return;
@@ -699,7 +762,8 @@
     else if (b.id === "btn-steps") { state.steps = !state.steps; render(); }
     else if (b.id === "btn-home" || b.id === "btn-home-live") {
       state.picking = !state.picking;
-      if (state.picking) document.body.dataset.showMap = "1";
+      if (state.picking) { state.auto = false; state.locMsg = ""; document.body.dataset.showMap = "1"; }
+      updateLoc();
       render();
       $("mapwrap").scrollIntoView({ block: "nearest" });
     } else if (b.id === "btn-map") {
@@ -730,6 +794,7 @@
     render(true);
     initMap();
     startGnss();
+    updateLoc();
     setInterval(render, 1000);
     document.body.dataset.ready = "1";
   }

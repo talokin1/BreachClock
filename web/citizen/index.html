@@ -7,9 +7,9 @@
   <title>BreachClock</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../vendor/maplibre-gl/maplibre-gl.css?v=16">
-  <link rel="stylesheet" href="../shared/tokens.css?v=16">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="../vendor/maplibre-gl/maplibre-gl.css?v=17">
+  <link rel="stylesheet" href="../shared/tokens.css?v=17">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <header class="top">
@@ -38,6 +38,15 @@
     <div class="maphint" id="map-hint" hidden>Tap your street on the map</div>
   </section>
   <div class="legend" id="map-legend" aria-label="Map legend"></div>
+
+  <div class="loc" id="loc">
+    <span class="loc-cap">Your location</span>
+    <div class="loc-btns" role="group" aria-label="Your location">
+      <button type="button" class="btn" id="btn-loc-map" aria-pressed="false">On the map</button>
+      <button type="button" class="btn" id="btn-loc-auto" aria-pressed="false">Automatic</button>
+    </div>
+    <p class="loc-msg" id="loc-msg" hidden></p>
+  </div>
 
   <div class="actions" id="actions"></div>
   <section class="steps" id="steps" hidden></section>
@@ -69,9 +78,9 @@
     <div class="row"><a class="link" id="demo-home" href="../" target="_top">About BreachClock</a></div>
   </footer>
 
-  <script src="../vendor/maplibre-gl/maplibre-gl.js?v=16"></script>
-  <script src="../shared/plan.js?v=16"></script>
-  <script src="../shared/cases.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="../vendor/maplibre-gl/maplibre-gl.js?v=17"></script>
+  <script src="../shared/plan.js?v=17"></script>
+  <script src="../shared/cases.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

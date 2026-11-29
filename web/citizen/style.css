@@ -263,3 +263,11 @@ body[data-kind="stay"]:not([data-show-map]) .foot { margin-top: 16px; }
 .case b { display: block; font-size: 16px; font-weight: 800; }
 .case span { display: block; font-size: 13px; color: var(--ink-2); }
 .case.on { box-shadow: inset 3px 0 0 var(--ink); padding-left: 12px; }
+
+/* ---------- your location: on the map, or automatic from the device ---------- */
+.loc { padding: 12px 16px 0; }
+.loc-cap { display: block; font-size: 12px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+.loc-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.loc-btns .btn { width: 100%; justify-content: center; text-align: center; }
+.loc-btns .btn[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+.loc-msg { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
