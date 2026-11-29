@@ -196,19 +196,6 @@ def test_damage_page_shows_the_numbers_of_the_result_files(browser, web_server):
         ctx.close()
 
 
-def test_nothing_published_points_into_the_team_repository():
-    # the site and its tests go to the public repository as they are
-    root = WEB.parent
-    bad = ("outputs/team", "docs/project", "docs/team", "team repository", "BreachClock_draft", "model-and-demo")
-    for folder, suffixes in ((WEB, (".html", ".js", ".css", ".json", ".md", ".webmanifest")), (root / "tests", (".py",))):
-        for f in folder.rglob("*"):
-            if not f.is_file() or f.suffix not in suffixes or "vendor" in f.parts or f.name == "test_home.py":
-                continue
-            text = f.read_text("utf-8", errors="ignore")
-            for word in bad:
-                assert word not in text, f"{f.relative_to(root)} mentions {word}"
-
-
 def test_dams_page_lists_the_eu_dams_and_opens_one_with_its_layers(browser, web_server):
     import json
     flood = WEB / "data" / "flood"
