@@ -4,8 +4,8 @@ Everything external that we use is recorded here. Open resources are allowed, bu
 
 | Name | Type | Link | Licence | Purpose | Added by |
 |---|---|---|---|---|---|
-| Copernicus Sentinel data | dataset | https://dataspace.copernicus.eu | Copernicus data policy (free use with attribution) | | |
-| OpenStreetMap | dataset | https://www.openstreetmap.org | ODbL | road graph inside the Kakhovka plan in `web/data/kakhovka/` (built by the routing module), rivers and lakes raster | Yakiv Arkhypov, Mykola Bovan |
+| Copernicus Sentinel data | dataset | https://dataspace.copernicus.eu | Copernicus data policy (free use with attribution) | Sentinel-1 front at T+4.3 h and Sentinel-3 OLCI extent at T+8.7 h of the Kakhovka hindcast in `web/data/flood/kakhovka/kakhovka.json` | |
+| OpenStreetMap | dataset | https://www.openstreetmap.org | ODbL | road graph inside the Kakhovka plan in `web/data/kakhovka/` (built by the routing module), rivers and lakes raster; dam lines, rivers and towns for the flood model domains and the town names in `web/data/flood/` | Yakiv Arkhypov, Mykola Bovan, Yevhenii Kozlov |
 | Montserrat | font | https://github.com/google/fonts/tree/main/ofl/montserrat | SIL OFL 1.1 | BreachClock wordmark in `pitch/logo.svg`, converted to outlines | Mykola Bovan |
 | OpenStreetMap standard tile layer | service | https://operations.osmfoundation.org/policies/tiles/ | map data ODbL, tiles under the OSMF tile usage policy | basemap under the plan in the operator console, as on the routing module's own page. Loaded from tile.openstreetmap.org at view time, not stored | Mykola Bovan |
 | MapLibre GL JS 4.7.1 | library | https://github.com/maplibre/maplibre-gl-js | BSD-3-Clause | map in the console and the resident app, copied to `web/vendor/maplibre-gl/` with its licence so the app works offline | Mykola Bovan |
