@@ -1,5 +1,5 @@
 // BreachClock resident app (web/citizen). Offline PWA.
-// Privacy: the home, the profile and the position stay on this device.
+// Privacy (INV-3, AC-11.4): the home, the profile and the position stay on this device.
 // The app only downloads files. It never sends the position or the profile anywhere.
 // The deadline comes from the plan. The app subtracts the current time from it and searches
 // the road graph of the plan for the route that is still open right now.

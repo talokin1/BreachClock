@@ -58,8 +58,7 @@
     if (new URLSearchParams(global.location.search).get("tiles") === "0") return style;
     style.sources.osm = { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19,
       attribution: "© OpenStreetMap contributors" };
-    // grey, so the green of forests and parks is not taken for safe ground
-    style.layers.push({ id: "osm", type: "raster", source: "osm", paint: { "raster-saturation": -1, "raster-opacity": 0.85 } });
+    style.layers.push({ id: "osm", type: "raster", source: "osm" });
     return style;
   }
   // [[south, west], [north, east]] -> the four corners MapLibre wants for an image
@@ -605,20 +604,16 @@
       map.once("render", () => src.pause());
       map.triggerRepaint();
     };
-    const paintSafe = () => (routing ? plan.paintSafe(ROUTING.safe, 80) : plan.paintSafe(v("--way-ink"), 22));
+    const paintSafe = () => (routing ? plan.paintSafe(ROUTING.safe, 70) : plan.paintSafe(v("--way-ink"), 22));
     const paintWater = (t) => (routing
       ? plan.paintWater(t, ROUTING.water, ROUTING.fresh, 170, 230)
       : plan.paintWater(t, v("--water-all"), v("--river")));
     canvas("safe", paintSafe(), plan.safe.bounds, 1);
-    // Rivers and lakes. The flood raster holds only ground the water newly reaches, so without
-    // them the river bed would show as a hole in the flood. On the grey basemap they take the
-    // colour and strength of the flood itself.
-    if (routing) {
-      img("standing", Plan.tint(plan.wet.data, ROUTING.water, 170), plan.wet.bounds);
-      map.setPaintProperty("standing", "raster-opacity", 0.6);
-    } else img("standing", Plan.tint(plan.wet.data, v("--river"), 255), plan.wet.bounds);
+    // Rivers and lakes: drawn by the page without a basemap. With opts.routing the basemap has
+    // them, in its own blue, and the flood lies over it half transparent, as on the routing page.
+    if (!routing) img("standing", Plan.tint(plan.wet.data, v("--river"), 255), plan.wet.bounds);
     paintWater(0);
-    canvas("water", plan.water.canvas, plan.water.bounds, routing ? 0.6 : 1);
+    canvas("water", plan.water.canvas, plan.water.bounds, routing ? 0.55 : 1);
     map.addSource("roads", { type: "geojson", data: plan.networkGeoJSON() });
     const line = { "line-cap": "butt", "line-join": "miter" };
     const width = ["interpolate", ["linear"], ["zoom"], 9, 0.4, 12, 1.2, 15, 3];

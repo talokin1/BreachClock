@@ -338,8 +338,8 @@ th.wrap { white-space: normal; min-width: 8.5em; max-width: 10em; vertical-align
 th { vertical-align: bottom; }
 
 /* ---------- map in the look of the routing module, operator areas ---------- */
-.sw.water-all { background: #6f9fe6; }
-.sw.water-fresh { background: #a9d2f7; }
+.sw.water-all { background: #1e6ebe; }
+.sw.water-fresh { background: #1ebeff; }
 .sw.safe { background: rgba(40, 150, 80, 0.4); }
 .ln.closed { border-top-style: solid; border-color: #3a3f46; opacity: 0.6; }
 .ln.route { border-color: #111111; }

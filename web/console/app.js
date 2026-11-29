@@ -808,6 +808,7 @@
     addArea: (kind, lat, lon, r, name) => addArea(kind, BC.circleRing({ lat, lon, r }, 32).slice(0, -1), name),
     draft: () => state.draft.length,
     saturation: () => state.map.getPaintProperty("osm", "raster-saturation"),
+    waterOpacity: () => state.map.getPaintProperty("water", "raster-opacity"),
     removeArea,
     clearAreas,
     // puts the point in the middle of the map and says where that is on it

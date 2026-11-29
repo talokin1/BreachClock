@@ -140,9 +140,10 @@ def test_map_has_the_look_of_the_routing_module(browser, web_server):
     try:
         layers = page.evaluate("BreachClockConsole.layers()")
         assert "osm" not in layers
-        # rivers and lakes are drawn under the flood in its own colour, so the river bed is no hole in it
-        assert layers.index("standing") < layers.index("water")
-        for layer in ("safe", "standing", "water", "roads", "roads-closed", "islands", "route"):
+        # rivers and lakes come from the basemap, the flood lies over it half transparent
+        assert "standing" not in layers
+        assert page.evaluate("BreachClockConsole.waterOpacity()") == 0.55
+        for layer in ("safe", "water", "roads", "roads-closed", "islands", "route"):
             assert layer in layers, layer
         look = page.evaluate("BreachClockConsole.look()")
         # roads by the hours they have left: red within the hour, blue with more than a day
@@ -616,14 +617,14 @@ def test_a_polygon_closes_on_its_first_corner_and_only_what_is_inside_counts(bro
         ctx.close()
 
 
-def test_basemap_is_grey_so_forest_is_not_taken_for_safe_ground(browser, web_server):
+def test_basemap_keeps_its_colours_as_on_the_routing_page(browser, web_server):
     ctx = browser.new_context(viewport={"width": 1440, "height": 900})
     page = ctx.new_page()
     try:
         page.route(re.compile(r"tile\.openstreetmap\.org"), lambda r: r.abort())
         page.goto(f"{web_server}/console/")
         page.wait_for_selector("body[data-map-ready='1']", timeout=60000)
-        assert page.evaluate("BreachClockConsole.saturation()") == -1
+        assert page.evaluate("BreachClockConsole.saturation()") in (None, 0)
     finally:
         ctx.close()
 

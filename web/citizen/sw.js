@@ -1,10 +1,10 @@
-// Service worker for the resident app. Keeps the app and the plan on the phone.
+// Service worker for the resident app. Keeps the app and the plan on the phone (AC-11.1).
 // Everything is network first: with a network the phone always gets the current files, and the
 // saved copy is used only when there is no network. A cache-first shell once mixed files of two
 // releases on a returning phone, which broke the page.
 // The driving plan is saved at install. The walking plan is saved the first time it is opened.
 
-const CACHE = "breachclock-citizen-v15";
+const CACHE = "breachclock-citizen-v16";
 const DATA = "../data/kakhovka";
 const SHELL = [
   "./",
