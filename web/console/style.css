@@ -242,6 +242,9 @@ dl.kv dd { margin: 0; }
 .flag.low b { background: var(--map-land); border-color: var(--act-ink); }
 .flag.low i { color: var(--act-ink); font-size: 14px; }
 .flag.medium b { background: var(--soon); border-color: var(--soon); }
+.flag.rejected { opacity: 0.45; }
+.rbtns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
+.rbtns .done { font-size: 13px; font-weight: 700; }
 .flag.confirmed b { box-shadow: 0 0 0 3px var(--route-casing), 0 0 0 5px var(--way-ink); }
 
 .maplibregl-ctrl-attrib { background: none !important; color: var(--ink-2); font: 11px var(--font); }

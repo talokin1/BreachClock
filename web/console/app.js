@@ -23,7 +23,7 @@
     safe: { label: "Safe ground added", add: "Add safe ground" },
     unsafe: { label: "Safe ground removed", add: "Remove safe ground" },
   };
-  const RADIUS_MIN = 50, RADIUS_MAX = 10000, RADIUS_DEFAULT = 400;
+  const CLOSE_PX = 12;        // a click this close to the first corner closes the polygon
   // Road width on the map: wider than the shared default at low zoom, so the roads still read
   // on the fitted overview.
   const ROAD_WIDTH = ["interpolate", ["linear"], ["zoom"], 9, 1.2, 11, 1.8, 12, 2.2, 15, 3.5];
@@ -49,8 +49,9 @@
     selected: -1,
     caseId: null,         // example place on show, until another point is picked
     areas: [],            // operator areas, as saved
-    tool: null,           // kind of area the next map click places
-    radius: RADIUS_DEFAULT,
+    tool: null,           // kind of area being drawn
+    draft: [],            // its corners so far, [lon, lat]
+    reportRejected: false,
     playing: null,
     map: null, layers: null, markers: [],
     routeSentKey: "", routeDrawnKey: "", routeMarks: null,
@@ -96,7 +97,8 @@
     const half = metres(e[0][1], e[0][0], e[1][1], e[1][0]) / 2;
     const start = state.report.start_lonlat || mid;
     choose(start[1], start[0], false);
-    addArea("blocked", mid[1], mid[0], half + 25, `Report R1: ${r.road}`, REPORT_ID);
+    state.reportRejected = false;
+    addArea("blocked", BC.circleRing({ lat: mid[1], lon: mid[0], r: half + 25 }, 16).slice(0, -1), `Report R1: ${r.road}`, REPORT_ID);
     if (state.map) state.map.easeTo({ center: mid, zoom: 15, duration: 700 });
     const box = $("report-result");
     if (box) box.scrollIntoView({ block: "center" });
@@ -112,7 +114,10 @@
       state.pin.remove();
       state.pin = null;
     }
-    if (state.pin) state.pin.getElement().classList.toggle("confirmed", reportDone());
+    if (state.pin) {
+      state.pin.getElement().classList.toggle("confirmed", reportDone());
+      state.pin.getElement().classList.toggle("rejected", state.reportRejected && !reportDone());
+    }
   }
 
   function alertSection() {
@@ -167,8 +172,9 @@
       html += `<div class="report" data-report="R1">
         <div><b>${esc(cap(r.field_report.type))}, ${esc(r.field_report.road)}</b>
           <span class="small muted">Test report R1 at ${esc(at(reportAt()))}, Oleshky. High trust, position authenticated by Galileo OSNMA</span></div>
-        ${done ? `<span class="done">Confirmed, routes recomputed</span>`
-          : `<button type="button" class="btn" data-confirm-report="R1">Confirm</button>`}
+        <div class="rbtns">${done ? `<span class="done">Confirmed, routes recomputed</span><button type="button" class="btn x" data-undo-report="R1">Take back</button>`
+          : state.reportRejected ? `<span class="done">Rejected, routes unchanged</span><button type="button" class="btn x" data-undo-report="R1">Take back</button>`
+          : `<button type="button" class="btn" data-confirm-report="R1">Confirm</button><button type="button" class="btn" data-reject-report="R1">Reject</button>`}</div>
       </div>`;
       if (done) {
         // the street next to the reported road, before and after, from the plan and the same search
@@ -182,6 +188,7 @@
           `The road is closed as a blocked area, listed under Operator areas.</p>`;
       }
     }
+    html += `<p class="muted small" style="margin-top:10px">The operator decides: a confirmed report closes its road for every route, a rejected one changes nothing, and either can be taken back. A road with no report is closed by drawing a blocked area.</p>`;
     html += `<p class="muted small" style="margin-top:10px" id="osnma">Position check with OSNMAlib: ${n0(o.real_sky_recording.tags_auth)} tags authenticated on a real-sky recording, ` +
       `${o.real_sky_recording.tags_failed} failed. A forged signal failed ${n0(o.spoofing_test.tags_failed)} tags, such a report waits for the operator.</p></section>`;
     return html;
@@ -254,7 +261,8 @@
       customAttribution: "Contains modified Copernicus Sentinel data",
     }), "top-right");
     state.map = map;
-    map.on("load", () => {
+    // as soon as the style is in: the plan does not wait for the basemap tiles
+    map.once("style.load", () => {
       // the look of the routing module's page: OpenStreetMap under the plan, blue water, roads
       // coloured by the hours they have left
       state.layers = BC.addPlanLayers(map, plan, { routing: true });
@@ -266,9 +274,14 @@
         "circle-color": BC.ROUTING.refuge, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } }, "route-casing");
       // a click picks a street, or places the area the operator is drawing
       map.on("click", (ev) => {
-        if (state.tool) return placeArea(ev.lngLat.lat, ev.lngLat.lng);
+        if (state.tool) return addCorner(ev.lngLat, ev.point);
         selectPoint(ev.lngLat.lat, ev.lngLat.lng, map.getZoom() < 12);
       });
+      map.on("dblclick", (ev) => { if (state.tool) { ev.preventDefault(); finishArea(); } });
+      map.addSource("op-draft", { type: "geojson", data: draftGeoJSON() });
+      map.addLayer({ id: "op-draft-line", type: "line", source: "op-draft", paint: { "line-color": "#111111", "line-width": 2, "line-dasharray": [2, 1.5] } });
+      map.addLayer({ id: "op-draft-points", type: "circle", source: "op-draft", filter: ["==", ["geometry-type"], "Point"],
+        paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": "#111111", "circle-stroke-width": 2 } });
       map.on("move", declutterLabels);
       map.on("sourcedata", (e) => { if (e.sourceId === "route" && e.isSourceLoaded) routeDrawn(); });
       map.on("idle", routeDrawn);
@@ -463,17 +476,17 @@
         <i class="asw"></i>
         <div class="abody">
           <div class="aline"><input type="text" class="aname" value="${esc(a.name)}" maxlength="40" aria-label="Name">
-            <label class="arad"><input type="number" class="aradius" value="${a.r}" min="${RADIUS_MIN}" max="${RADIUS_MAX}" step="50" aria-label="Radius in metres"> m</label>
             <button type="button" class="btn x" data-remove="${esc(a.id)}" aria-label="Remove ${esc(a.name)}">Remove</button></div>
           <p class="muted small">${esc(KINDS[a.kind].label)}. ${esc(areaNote(a))}</p>
         </div>
       </div>`).join("");
     return `<section class="sec" id="areas"><h2>Operator areas</h2>
-      <p class="muted small">Choose what to place, then click the map. Routes and deadlines follow at once, here and in the resident app in this browser.</p>
+      <p class="muted small">Choose what to draw, then click its corners on the map. Routes and deadlines follow at once, here and in the resident app in this browser.</p>
       <div class="tools">${tools}</div>
-      <div class="row radius"><label class="small" for="radius">Radius of a new area</label>
-        <span><input type="number" id="radius" value="${state.radius}" min="${RADIUS_MIN}" max="${RADIUS_MAX}" step="50"> m</span></div>
-      ${state.tool ? `<p class="small armed" id="armed">Click the map to place: ${esc(KINDS[state.tool].label.toLowerCase())}. Esc cancels.</p>` : ""}
+      ${state.tool ? `<p class="small armed" id="armed">Drawing: ${esc(KINDS[state.tool].label.toLowerCase())}, ${state.draft.length} ${state.draft.length === 1 ? "corner" : "corners"}. ` +
+        `Click to add a corner. Double-click, Enter or a click on the first corner finishes. Backspace removes the last corner, Esc cancels.</p>` +
+        `<div class="row"><button type="button" class="btn primary" id="draft-finish" ${state.draft.length < 3 ? "disabled" : ""}>Finish the area</button>` +
+        `<button type="button" class="btn" id="draft-cancel">Cancel</button></div>` : ""}
       <div id="area-list">${rows || `<p class="muted small">No areas yet.</p>`}</div>
       ${state.areas.length ? `<div class="row"><button type="button" class="btn" id="areas-clear">Remove all areas</button></div>` : ""}
     </section>`;
@@ -522,7 +535,6 @@
   }
 
   // ---------- operator areas ----------
-  const clampRadius = (r) => Math.max(RADIUS_MIN, Math.min(RADIUS_MAX, Math.round(Number(r) || RADIUS_DEFAULT)));
   // Applies the areas to the plan and draws: areas, their roads, safe ground, the route, the card.
   function applyAreas(save) {
     if (save) BC.operator.save(state.areas);
@@ -532,29 +544,54 @@
     updateMap();
     renderPanel();
   }
+  function draftGeoJSON() {
+    const d = state.draft, features = d.map((p) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: p } }));
+    if (d.length > 1) features.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: d.length > 2 ? d.concat([d[0]]) : d } });
+    return { type: "FeatureCollection", features };
+  }
+  function drawDraft() {
+    if (state.map && state.map.getSource("op-draft")) state.map.getSource("op-draft").setData(draftGeoJSON());
+  }
   function setTool(kind) {
     state.tool = state.tool === kind ? null : kind;
+    state.draft = [];
+    drawDraft();
     document.body.dataset.arming = state.tool || "";
+    if (state.map) state.map.doubleClickZoom[state.tool ? "disable" : "enable"]();
     $("map-hint").hidden = !state.tool && state.selected >= 0;
-    $("map-hint").textContent = state.tool ? `Click the map to place: ${KINDS[state.tool].label.toLowerCase()}`
+    $("map-hint").textContent = state.tool ? `Click the corners of the area: ${KINDS[state.tool].label.toLowerCase()}`
       : "Click any street to see its deadline and the road that is still open";
     renderPanel();
   }
-  function addArea(kind, lat, lon, r, name, fixedId) {
-    if (!KINDS[kind]) return null;
+  // One more corner of the polygon. A click on the first corner closes it.
+  function addCorner(lngLat, point) {
+    const d = state.draft;
+    if (d.length >= 3 && point) {
+      const first = state.map.project(d[0]);
+      if (Math.hypot(first.x - point.x, first.y - point.y) <= CLOSE_PX) return finishArea();
+    }
+    // the second click of a double-click lands on the corner just placed
+    const last = d.length && point ? state.map.project(d[d.length - 1]) : null;
+    if (last && Math.hypot(last.x - point.x, last.y - point.y) < 3) return;
+    d.push([Number(lngLat.lng.toFixed(6)), Number(lngLat.lat.toFixed(6))]);
+    drawDraft();
+    renderPanel();
+  }
+  function finishArea() {
+    if (!state.tool || state.draft.length < 3) return;
+    const kind = state.tool, ring = state.draft;
+    setTool(kind); // off
+    $("map-hint").hidden = true;
+    addArea(kind, ring);
+  }
+  // ring: the corners [lon, lat] of the polygon
+  function addArea(kind, ring, name, fixedId) {
+    if (!KINDS[kind] || !Array.isArray(ring) || ring.length < 3) return null;
     const used = state.areas.filter((a) => a.kind === kind && a.id !== REPORT_ID).length;
     const id = fixedId || `${kind}-${state.areas.reduce((m, a) => Math.max(m, Number(String(a.id).split("-").pop()) || 0), 0) + 1}`;
-    const base = kind === "evac" || kind === "blocked" ? KINDS[kind].label : KINDS[kind].label;
-    state.areas.push({ id, kind, name: name || `${base} ${used + 1}`, lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)), r: clampRadius(r) });
+    state.areas.push({ id, kind, name: name || `${KINDS[kind].label} ${used + 1}`, ring: ring.map((p) => [p[0], p[1]]) });
     applyAreas(true);
     return id;
-  }
-  function placeArea(lat, lon) {
-    const kind = state.tool;
-    state.tool = null;
-    document.body.dataset.arming = "";
-    $("map-hint").hidden = true;
-    addArea(kind, lat, lon, state.radius);
   }
   function removeArea(id) {
     state.areas = state.areas.filter((a) => a.id !== id);
@@ -621,7 +658,12 @@
   });
   $("slider").addEventListener("input", (e) => { stop(); setT(Number(e.target.value)); });
   window.addEventListener("resize", () => { if (state.plan) updateTicks(); });
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.tool) setTool(state.tool); });
+  window.addEventListener("keydown", (e) => {
+    if (!state.tool || (e.target && e.target.tagName === "INPUT")) return;
+    if (e.key === "Escape") setTool(state.tool);
+    else if (e.key === "Enter") finishArea();
+    else if (e.key === "Backspace" && state.draft.length) { state.draft.pop(); drawDraft(); renderPanel(); }
+  });
   // another tab of the console changed the areas
   window.addEventListener("storage", (e) => {
     if (e.key !== BC.operator.key || !state.plan) return;
@@ -660,12 +702,10 @@
     if (c) openCase(c);
   });
   $("panel").addEventListener("change", (e) => {
-    if (e.target.id === "radius") { state.radius = clampRadius(e.target.value); return renderPanel(); }
     const row = e.target.closest("[data-area]");
     const area = row && state.areas.find((a) => a.id === row.dataset.area);
     if (!area) return;
     if (e.target.classList.contains("aname")) area.name = e.target.value.trim() || KINDS[area.kind].label;
-    if (e.target.classList.contains("aradius")) area.r = clampRadius(e.target.value);
     applyAreas(true);
   });
   $("panel").addEventListener("toggle", (e) => { if (e.target.tagName === "DETAILS") state.decodeOpen = e.target.open; }, true);
@@ -676,6 +716,15 @@
       return renderPanel();
     }
     if (e.target.closest("[data-confirm-report]")) return confirmReport();
+    if (e.target.closest("[data-reject-report]")) { state.reportRejected = true; updateReportPin(); return renderPanel(); }
+    if (e.target.closest("[data-undo-report]")) {
+      state.reportRejected = false;
+      if (reportDone()) return removeArea(REPORT_ID);
+      updateReportPin();
+      return renderPanel();
+    }
+    if (e.target.id === "draft-finish") return finishArea();
+    if (e.target.id === "draft-cancel") return setTool(state.tool);
     const town = e.target.closest("tr[data-town]");
     if (town) {
       state.town = town.dataset.town;
@@ -690,7 +739,8 @@
     const row = e.target.closest("[data-area]");
     if (row) {
       const a = state.areas.find((x) => x.id === row.dataset.area);
-      if (a) state.map.easeTo({ center: [a.lon, a.lat], zoom: Math.max(state.map.getZoom(), 12.5), duration: 600 });
+      const shown = a && state.plan.areas.find((x) => x.id === a.id);
+      if (shown) state.map.easeTo({ center: [shown.lon, shown.lat], zoom: Math.max(state.map.getZoom(), 12.5), duration: 600 });
       return;
     }
     const fly = e.target.closest("tr[data-fly]");
@@ -744,8 +794,12 @@
     // what the map shows: the route line of the card is drawn, the roads are those of the moment
     mapShows: () => ({ route: state.routeSentKey !== "" && state.routeDrawnKey === state.routeSentKey, roadsForNow: !!state.map && roadsAreForNow() }),
     select: (lat, lon) => selectPoint(lat, lon, false),
-    areas: () => state.plan.areas.map((a) => ({ id: a.id, kind: a.kind, name: a.name, r: a.r, nodes: a.nodes, usable: a.usable })),
-    addArea,
+    areas: () => state.plan.areas.map((a) => ({ id: a.id, kind: a.kind, name: a.name, corners: a.ring.length, nodes: a.nodes, usable: a.usable })),
+    // a polygon by its corners [lon, lat]; addArea draws a round one of 32 corners, r metres around a point
+    addPolygon: (kind, ring, name) => addArea(kind, ring, name),
+    addArea: (kind, lat, lon, r, name) => addArea(kind, BC.circleRing({ lat, lon, r }, 32).slice(0, -1), name),
+    draft: () => state.draft.length,
+    saturation: () => state.map.getPaintProperty("osm", "raster-saturation"),
     removeArea,
     clearAreas,
     // puts the point in the middle of the map and says where that is on it

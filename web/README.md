@@ -42,10 +42,10 @@ Both clients read the Kakhovka hindcast of 2023 from `data/kakhovka/`. Nothing i
 | `car/water.png` | | minute the water arrives in every cell, `minute = R * 256 + G` |
 | `car/safe.png`, `car/standing_water.png` | | safe ground, rivers and lakes |
 | `*/streets.json`, `car/islands.geojson` | | deadlines per street, high ground the flood surrounds |
-| `alerts.json` | `outputs/team/final/ewss_camf_final.json` | 122-bit CAMF messages for Kherson, Oleshky and Hola Prystan |
-| `report.json` | `outputs/team/final/reroute_final.json` | the field report example and the deadline before and after it |
-| `osnma.json` | `outputs/team/galileo/osnma_results.json` | OSNMAlib runs: test vectors, forged signal, real-sky recording |
-| `stats.json` | `outputs/team/final/stats.json` | numbers per town |
+| `alerts.json` | alert work | 122-bit CAMF messages for Kherson, Oleshky and Hola Prystan |
+| `report.json` | routing work | the field report example and the deadline before and after it |
+| `osnma.json` | Galileo work | OSNMAlib runs: test vectors, forged signal, real-sky recording |
+| `stats.json` | routing work | numbers per town |
 
 Rasters are the same for both profiles, so the walking folder reuses the ones in `car/`.
 
@@ -88,11 +88,21 @@ python -m pytest tests/console tests/citizen tests/site
 It runs only in the public repository `talokin1/BreachClock`, where Pages source must be "GitHub Actions".
 The site address is https://talokin1.github.io/BreachClock/.
 
+## Dams page
+
+`dams/` shows the results of the flood model in `data/flood/` (by Yevhenii Kozlov, `src/hydro`): the screening of
+113 EU dams (`eu/index.json`, one arrival and one depth raster per dam), the 9 member ensembles of 5 dams
+(`showcase/`), the comparison with Copernicus EMS EMSN189 for Salto and Turano (`cems/`), the Malpasset failure of
+1959 (`malpasset/`) and the French PPI of Bimont (`ppi/`). Rasters hold `value = R * 256 + G` (minutes, seconds for
+Malpasset, decimetres for depth); the page paints them in bands and computes nothing. `?dam=4012` opens one dam,
+`?check=malpasset` and `?check=bimont` the two checks without a map layer. `data/flood/kakhovka/` is not shown by
+any page yet.
+
 ## Damage page
 
 `damage/index.html` shows the damage assessment from Sentinel of the `damage` branch (`src/damage`, by Molfarion):
 the flood in South West Poland in 2024 scored against the Copernicus EMS grading, and the Kakhovka 2023 hindcast,
 where the method has no skill. Every number is read from `data/damage/poland_2024.json` and
-`data/damage/kakhovka_2023.json`, which are cut from `docs/project/results/damage_*/summary_*.json` of that
-branch without computing anything. The two figures are copied from the same folder. Kakhovka is shown as totals
+`data/damage/kakhovka_2023.json`, which are cut from the result summaries of the runs
+without computing anything. The two figures are copied from the same folder. Kakhovka is shown as totals
 per settlement on the right bank only.

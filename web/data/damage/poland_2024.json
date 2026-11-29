@@ -1,5 +1,5 @@
 {
- "source": "docs/project/results/damage_poland_2024/summary_v3.json, branch damage",
+ "source": "summary of protocol version 3 of the run, src/damage",
  "protocol": "configs/damage_protocol_v3.yaml",
  "event": "Flood in South West Poland, September 2024, Copernicus EMS activation EMSR756",
  "pooled": {

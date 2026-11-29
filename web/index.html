@@ -6,8 +6,8 @@
   <meta name="description" content="BreachClock. Dam breach plans that tell every street when to leave and which road to take. Works offline.">
   <title>BreachClock</title>
   <link rel="icon" href="citizen/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="shared/tokens.css?v=11">
-  <link rel="stylesheet" href="home.css?v=11">
+  <link rel="stylesheet" href="shared/tokens.css?v=12">
+  <link rel="stylesheet" href="home.css?v=12">
 </head>
 <body>
   <header class="top">
@@ -17,6 +17,7 @@
       <a href="#how">How it works</a>
       <a href="#who">Who it is for</a>
       <a href="#try">What to try</a>
+      <a href="dams/">113 EU dams</a>
       <a href="damage/">Damage assessment</a>
       <a href="https://github.com/talokin1/BreachClock">GitHub</a>
     </nav>
@@ -145,6 +146,10 @@
           <span>Press Evacuation point and click dry ground: the route of the street now ends there, in the console and in the resident app.</span></a>
         <a href="console/?case=oleshky"><b>Block an area, change the safe ground</b>
           <span>Mark ground nobody may enter, or add and remove safe ground. Routes and deadlines follow at once.</span></a>
+        <a href="dams/"><b>113 dams in the EU, one breach each</b>
+          <span>The same model on open data for every dam: where a failure reaches people fastest, with the runs that failed the checks marked.</span></a>
+        <a href="dams/?dam=4012"><b>Salto, Italy, against Copernicus EMS</b>
+          <span>Our first water next to the Copernicus EMS dam break study, town by town. Also Malpasset 1959 and the French plan for Bimont.</span></a>
         <a href="damage/"><b>After the flood: damage from Sentinel</b>
           <span>Which buildings to check first, from free Sentinel scenes, scored against the Copernicus EMS grading. With the case where it does not work.</span></a>
         <a href="citizen/"><b>Resident app, 23 minutes left</b>
@@ -165,7 +170,7 @@
     <a href="https://github.com/talokin1/BreachClock">Source and attribution</a>
   </footer>
 
-  <script src="shared/cases.js?v=11"></script>
+  <script src="shared/cases.js?v=12"></script>
   <script>
     document.getElementById("case-grid").innerHTML = (window.BC_CASES || []).map(function (c) {
       return '<div class="case" data-case="' + c.id + '"><span class="kind k-' + c.kind + '"></span><b>' + c.title + '</b>' +

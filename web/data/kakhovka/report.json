@@ -1,5 +1,5 @@
 {
- "config": "outputs/team/final/config.json (ensemble no_operator: earliest closure of 15 scenarios; safe zone 500 m, mainland)",
+ "config": "ensemble no_operator: earliest closure of 15 scenarios; safe zone 500 m, mainland",
  "start_lonlat": [
   32.71511,
   46.62956
@@ -27,7 +27,7 @@
   ],
   "sender": "registered responder device (report signed with the device key) - hypothetical",
   "galileo_osnma_on_sender_receiver": "authenticated",
-  "osnma_basis": "11 Galileo satellites with authenticated ADKD0 in the real-sky OSNMAlib run (outputs/team/galileo/osnma_results.json); replayed, not a phone in Oleshky"
+  "osnma_basis": "11 Galileo satellites with authenticated ADKD0 in the real-sky OSNMAlib run; replayed, not a phone in Oleshky"
  },
  "after_report": {
   "leave_by_h": 7.14,

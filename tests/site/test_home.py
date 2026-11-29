@@ -54,6 +54,7 @@ def test_home_links_to_both_apps_and_keeps_the_licence_line(browser, web_server)
         links = page.eval_on_selector_all("#space a", "els => els.map(a => a.getAttribute('href'))")
         assert "panel=alerts" in links[1] and "panel=reports" in links[2]
         assert page.get_attribute("#try a[href^='damage/']", "href") == "damage/"
+        assert page.get_attribute("#try a[href^='dams/']", "href") == "dams/"
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
         # every internal link points at a page that exists
@@ -188,6 +189,105 @@ def test_damage_page_shows_the_numbers_of_the_result_files(browser, web_server):
         for img in page.query_selector_all(".figs img"):
             assert (WEB / "damage" / img.get_attribute("src")).is_file()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        page.click("#demo-home")
+        page.wait_for_selector("#open-console")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_nothing_published_points_into_the_team_repository():
+    # the site and its tests go to the public repository as they are
+    root = WEB.parent
+    bad = ("outputs/team", "docs/project", "docs/team", "team repository", "BreachClock_draft", "model-and-demo")
+    for folder, suffixes in ((WEB, (".html", ".js", ".css", ".json", ".md", ".webmanifest")), (root / "tests", (".py",))):
+        for f in folder.rglob("*"):
+            if not f.is_file() or f.suffix not in suffixes or "vendor" in f.parts or f.name == "test_home.py":
+                continue
+            text = f.read_text("utf-8", errors="ignore")
+            for word in bad:
+                assert word not in text, f"{f.relative_to(root)} mentions {word}"
+
+
+def test_dams_page_lists_the_eu_dams_and_opens_one_with_its_layers(browser, web_server):
+    import json
+    flood = WEB / "data" / "flood"
+    eu = json.loads((flood / "eu" / "index.json").read_text("utf-8"))
+    salto = json.loads((flood / "cems" / "salto" / "compare.json").read_text("utf-8"))
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(f"{web_server}/dams/?tiles=0")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        assert len(page.query_selector_all("#dams tbody tr")) == len(eu["dams"]) == 113
+        for k in ("ok", "warn", "fail"):
+            assert page.text_content(f"#kpi-{k}").strip() == str(eu["qa_counts"][k])
+        text = page.text_content("body")
+        assert "not an official emergency plan" in text and "SCREENING, NOT AN EMERGENCY PLAN" in text
+        # the first row is the dam with most people reached within the hour
+        top = max(eu["dams"], key=lambda d: d["pop_first_water_lt1h"] or 0)
+        assert page.text_content("#dams tbody tr:first-child td").strip().startswith(top["name"])
+        # no Ukrainian dam in the screening
+        assert "Ukraine" not in {d["country"] for d in eu["dams"]}
+        page.select_option("#country", "Italy")
+        assert len(page.query_selector_all("#dams tbody tr")) == sum(1 for d in eu["dams"] if d["country"] == "Italy")
+
+        # Salto: the model next to Copernicus EMS, layer by layer
+        page.click(f"#dams tr[data-gid='{salto['gid']}']")
+        page.wait_for_function("document.body.dataset.flood.endsWith('cems.png')", timeout=30000)
+        assert page.text_content("#dam-name").strip().startswith("Salto")
+        assert [b.get_attribute("data-layer") for b in page.query_selector_all("#layers .btn")] == [
+            "arrival", "depth", "cems", "matched", "worst"]
+        assert len(page.query_selector_all("#towns tbody tr")) == len(salto["towns"])
+        assert f"{round(salto['stats']['share_ahead'] * 100)}%" in page.text_content("#cems-stats")
+        page.click("[data-layer='worst']")
+        page.wait_for_function("document.body.dataset.flood.endsWith('worst.png')", timeout=30000)
+        assert "dam=" in page.url
+        page.click("#back")
+        assert len(page.query_selector_all("#dams tbody tr")) == sum(1 for d in eu["dams"] if d["country"] == "Italy")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_dams_page_opens_an_ensemble_a_failed_run_and_the_two_checks(browser, web_server):
+    import json
+    flood = WEB / "data" / "flood"
+    eu = json.loads((flood / "eu" / "index.json").read_text("utf-8"))
+    malpasset = json.loads((flood / "malpasset" / "malpasset.json").read_text("utf-8"))
+    bimont = json.loads((flood / "ppi" / "bimont.json").read_text("utf-8"))
+    no_map = next(d for d in eu["dams"] if not (flood / "eu" / str(d["gid"]) / "arrival.png").is_file())
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(f"{web_server}/dams/?dam=3866&tiles=0")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        page.wait_for_function("document.body.dataset.flood.endsWith('earliest.png')", timeout=30000)
+        assert [b.get_attribute("data-layer") for b in page.query_selector_all("#layers .btn")] == [
+            "arrival", "depth", "earliest", "median", "latest"]
+        assert "Earliest" in page.text_content("#towns thead")
+
+        page.goto(f"{web_server}/dams/?dam={no_map['gid']}&tiles=0")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        assert "FAIL" in page.text_content("#dam-name")
+        assert page.get_attribute("body", "data-flood") == ""
+
+        page.goto(f"{web_server}/dams/?check=malpasset&tiles=0")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        rows = page.eval_on_selector_all("#transformers tbody tr", "rs => rs.map(r => r.textContent)")
+        assert len(rows) == 3
+        for t, row in zip(malpasset["transformers"], rows):
+            assert f"{int(t['observed_s']):,} s" in row and f"{int(t['model_s']):,} s" in row
+
+        page.goto(f"{web_server}/dams/?check=bimont&tiles=0")
+        page.wait_for_selector("body[data-ready='1']", timeout=60000)
+        assert len(page.query_selector_all("#ppi tbody tr")) == len(bimont["points"])
+        page.click("#back")
+        assert len(page.query_selector_all("#dams tbody tr")) == 113
         page.click("#demo-home")
         page.wait_for_selector("#open-console")
         assert not errors

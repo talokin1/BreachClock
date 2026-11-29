@@ -4,7 +4,7 @@
 // releases on a returning phone, which broke the page.
 // The driving plan is saved at install. The walking plan is saved the first time it is opened.
 
-const CACHE = "breachclock-citizen-v11";
+const CACHE = "breachclock-citizen-v12";
 const DATA = "../data/kakhovka";
 const SHELL = [
   "./",

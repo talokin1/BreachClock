@@ -309,11 +309,24 @@ def test_operator_places_an_evacuation_point_with_the_mouse_and_the_route_ends_t
         assert not page.is_visible(".legend .lg-op")
         page.click("[data-tool='evac']")
         assert page.get_attribute("[data-tool='evac']", "aria-pressed") == "true"
-        assert "Click the map to place" in page.text_content("#armed")
+        assert "Click to add a corner" in page.text_content("#armed")
+        assert page.is_disabled("#draft-finish")
+        # a polygon of four corners around the place, one click each
+        corners = [(EVAC[0] + 0.003, EVAC[1] - 0.004), (EVAC[0] + 0.003, EVAC[1] + 0.004),
+                   (EVAC[0] - 0.003, EVAC[1] + 0.004), (EVAC[0] - 0.003, EVAC[1] - 0.004)]
+        for c in corners:
+            click_map_at(page, c)
+        assert page.evaluate("BreachClockConsole.draft()") == 4 and areas(page) == []
+        assert "4 corners" in page.text_content("#armed")
+        # a fifth by mistake, taken back with Backspace; Enter finishes
         click_map_at(page, EVAC)
+        page.keyboard.press("Backspace")
+        assert page.evaluate("BreachClockConsole.draft()") == 4
+        page.keyboard.press("Enter")
         placed = areas(page)
         assert len(placed) == 1 and placed[0]["kind"] == "evac" and placed[0]["usable"] > 0
-        assert placed[0]["name"] == "Evacuation point 1" and placed[0]["r"] == 400
+        assert placed[0]["name"] == "Evacuation point 1" and placed[0]["corners"] == 4
+        assert page.get_attribute("body", "data-arming") == "" and page.evaluate("BreachClockConsole.draft()") == 0
         # the click placed the area, it did not pick another street
         after = card(page)
         assert after["street"] == before["street"]
@@ -321,7 +334,8 @@ def test_operator_places_an_evacuation_point_with_the_mouse_and_the_route_ends_t
         assert after["end"] != before["end"]
         # the route ends inside the circle
         assert page.evaluate("p => BreachClockConsole.metres(p[0], p[1], p[2], p[3])",
-                             [after["end"][1], after["end"][0], EVAC[0], EVAC[1]]) <= 400
+                             [after["end"][1], after["end"][0], EVAC[0], EVAC[1]]) <= 500
+        assert EVAC[0] - 0.003 <= after["end"][1] <= EVAC[0] + 0.003 and EVAC[1] - 0.004 <= after["end"][0] <= EVAC[1] + 0.004
         # the deadline is the plan's: an evacuation point only changes where the route ends
         assert after["deadline"] == HOUSE_DEADLINE_S
         assert "To Evacuation point 1 via" in page.text_content("#street-via")
@@ -331,9 +345,7 @@ def test_operator_places_an_evacuation_point_with_the_mouse_and_the_route_ends_t
         # renamed and resized in the panel
         page.fill("[data-area='evac-1'] .aname", "School No. 4")
         page.press("[data-area='evac-1'] .aname", "Enter")
-        page.fill("[data-area='evac-1'] .aradius", "600")
-        page.press("[data-area='evac-1'] .aradius", "Tab")
-        assert areas(page)[0]["name"] == "School No. 4" and areas(page)[0]["r"] == 600
+        assert areas(page)[0]["name"] == "School No. 4"
         assert card(page)["destination"] == "School No. 4"
         # removed: the planned route is back
         page.click("[data-remove='evac-1']")
@@ -464,9 +476,15 @@ def test_escape_cancels_the_tool_and_a_click_picks_a_street_again(browser, web_s
     try:
         page.click("[data-tool='blocked']")
         assert page.get_attribute("body", "data-arming") == "blocked"
+        click_map_at(page, BLOCK)
+        click_map_at(page, EVAC)
+        assert page.evaluate("BreachClockConsole.draft()") == 2
+        # two corners are not an area
+        page.keyboard.press("Enter")
+        assert areas(page) == [] and page.get_attribute("body", "data-arming") == "blocked"
         page.keyboard.press("Escape")
         assert page.get_attribute("body", "data-arming") == ""
-        assert page.query_selector("#armed") is None
+        assert page.query_selector("#armed") is None and page.evaluate("BreachClockConsole.draft()") == 0
         click_map_at(page, EVAC)
         assert areas(page) == []
         assert card(page)["kind"] == "safe"
@@ -548,10 +566,61 @@ def test_field_report_with_osnma_trust_closes_its_road_when_confirmed(browser, w
         assert "06 Jun 12:48" in result
         # the numbers in the result are the card's own
         assert page.text_content("#street-deadline").strip() in result
-        # removing the area takes the confirmation back
+        # the operator takes the confirmation back: the road opens again
+        page.click("[data-undo-report='R1']")
+        assert areas(page) == []
+        assert card(page)["coords"] == before["coords"]
+        # or rejects the report: nothing changes, and that too can be taken back
+        page.click("[data-reject-report='R1']")
+        assert "Rejected, routes unchanged" in page.text_content(".report")
+        assert "rejected" in page.get_attribute(".flag[data-report='R1']", "class").split()
+        assert areas(page) == [] and card(page)["coords"] == before["coords"]
+        page.click("[data-undo-report='R1']")
+        assert page.query_selector("[data-confirm-report='R1']") is not None
+        # removing the area in the list of operator areas takes a confirmation back as well
+        page.click("[data-confirm-report='R1']")
         page.click("[data-remove='report-R1']")
         assert areas(page) == []
         assert page.query_selector("[data-confirm-report='R1']") is not None
         assert not errors
+    finally:
+        ctx.close()
+
+
+def test_a_polygon_closes_on_its_first_corner_and_only_what_is_inside_counts(browser, web_server):
+    ctx, page, errors = open_console(browser, web_server, "?case=oleshky")
+    try:
+        page.click("[data-tool='blocked']")
+        # a triangle, closed by a click on its first corner
+        tri = [(BLOCK[0] + 0.002, BLOCK[1]), (BLOCK[0] - 0.002, BLOCK[1] + 0.003), (BLOCK[0] - 0.002, BLOCK[1] - 0.003)]
+        for c in tri:
+            click_map_at(page, c)
+        click_map_at(page, tri[0])
+        placed = areas(page)
+        assert len(placed) == 1 and placed[0]["corners"] == 3 and placed[0]["nodes"] > 0
+        # the same corners through the hook give the same count; a box around them holds more
+        page.evaluate("BreachClockConsole.clearAreas()")
+        page.evaluate("r => BreachClockConsole.addPolygon('blocked', r)", [[c[1], c[0]] for c in tri])
+        inside = areas(page)[0]["nodes"]
+        assert abs(inside - placed[0]["nodes"]) <= 2
+        page.evaluate("BreachClockConsole.clearAreas()")
+        box = [[BLOCK[1] - 0.003, BLOCK[0] - 0.002], [BLOCK[1] + 0.003, BLOCK[0] - 0.002],
+               [BLOCK[1] + 0.003, BLOCK[0] + 0.002], [BLOCK[1] - 0.003, BLOCK[0] + 0.002]]
+        page.evaluate("r => BreachClockConsole.addPolygon('blocked', r)", box)
+        assert areas(page)[0]["nodes"] > inside
+        assert "op-blocked" in page.evaluate("BreachClockConsole.layers()")
+        assert not errors
+    finally:
+        ctx.close()
+
+
+def test_basemap_is_grey_so_forest_is_not_taken_for_safe_ground(browser, web_server):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    try:
+        page.route(re.compile(r"tile\.openstreetmap\.org"), lambda r: r.abort())
+        page.goto(f"{web_server}/console/")
+        page.wait_for_selector("body[data-map-ready='1']", timeout=60000)
+        assert page.evaluate("BreachClockConsole.saturation()") == -1
     finally:
         ctx.close()

@@ -1,0 +1,325 @@
+// BreachClock dams page (web/dams). Reads the results of the flood model in ../data/flood:
+// the screening of 113 EU dams, the 9 member ensembles of 5 dams, and the checks of the model
+// against Copernicus EMS (Salto, Turano), the Malpasset failure of 1959 and the French PPI of
+// Bimont. The page computes nothing: it colours the rasters and shows the numbers of the files.
+
+(function () {
+  "use strict";
+
+  const DATA = "../data/flood";
+  const $ = (id) => document.getElementById(id);
+  const esc = BC.esc;
+  const n0 = (x) => (x === null || x === undefined ? "none" : Math.round(Number(x)).toLocaleString("en"));
+  const f1 = (x) => (x === null || x === undefined ? "none" : Number(x).toFixed(1));
+  // hours as "25 min" or "1 h 40 min"
+  const hm = (h) => {
+    if (h === null || h === undefined) return "dry";
+    const m = Math.round(h * 60);
+    return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+  };
+  const params = new URLSearchParams(location.search);
+
+  // First water after the breach, and the deepest water: the bands and their colours.
+  const ARRIVAL = { unit: "min", stops: [30, 60, 120, 240, 480, 960],
+    colours: ["#7f0000", "#c0392b", "#e67e22", "#f1c40f", "#27ae60", "#1f9d8f", "#1f5fbf"],
+    text: ["under 30 min", "30 to 60 min", "1 to 2 h", "2 to 4 h", "4 to 8 h", "8 to 16 h", "later"] };
+  const ARRIVAL_SHORT = { unit: "s", stops: [300, 600, 1200, 1800, 2700, 3600],
+    colours: ARRIVAL.colours, text: ["under 5 min", "5 to 10 min", "10 to 20 min", "20 to 30 min", "30 to 45 min", "45 to 60 min", "later"] };
+  const DEPTH = { unit: "dm", stops: [5, 10, 20, 50, 100],
+    colours: ["#c6dbef", "#9ecae1", "#6baed6", "#3182bd", "#08519c", "#08306b"],
+    text: ["under 0.5 m", "0.5 to 1 m", "1 to 2 m", "2 to 5 m", "5 to 10 m", "over 10 m"] };
+  const QA = { ok: "#111111", warn: "#b86e00", fail: "#9a9c9e" };
+  const LAYER_NAMES = {
+    arrival: "First water", depth: "Deepest water",
+    earliest: "Earliest of 9 members", median: "Median", latest: "Latest",
+    cems: "Copernicus EMS", matched: "Ours, same breach", worst: "Ours, earliest of 18",
+  };
+
+  const state = { eu: null, byGid: {}, showcase: {}, cems: {}, malpasset: null, bimont: null,
+    map: null, view: "list", dam: null, layer: "arrival", country: "", extra: null };
+
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  // A raster of values (R * 256 + G) painted in bands, as a canvas.
+  async function paint(url, ramp) {
+    const img = await BC.getImageData(url);
+    const rgb = ramp.colours.map(hex);
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    const out = c.getContext("2d").createImageData(img.width, img.height);
+    for (let p = 0; p < img.data.length; p += 4) {
+      if (img.data[p + 3] === 0) continue;
+      const v = img.data[p] * 256 + img.data[p + 1];
+      let k = 0;
+      while (k < ramp.stops.length && v >= ramp.stops[k]) k++;
+      out.data[p] = rgb[k][0]; out.data[p + 1] = rgb[k][1]; out.data[p + 2] = rgb[k][2]; out.data[p + 3] = 215;
+    }
+    c.getContext("2d").putImageData(out, 0, 0);
+    return c;
+  }
+  function legend(ramp, title) {
+    $("legend").innerHTML = (title ? `<span><b>${esc(title)}</b></span>` : "") +
+      (ramp ? ramp.colours.map((c, i) => `<span><i style="background:${c}"></i>${ramp.text[i]}</span>`).join("") : "") +
+      (!ramp ? Object.entries({ ok: "Dam, checks passed", warn: "Checks passed with warnings", fail: "Run failed the checks" })
+        .map(([k, t]) => `<span><i class="dot" style="background:${QA[k]}"></i>${t}</span>`).join("") : "");
+  }
+
+  // ---------- map ----------
+  let floodToken = 0;
+  async function showFlood(url, bounds, ramp, title) {
+    const map = state.map, token = ++floodToken;
+    const canvas = url ? await paint(url, ramp) : null;
+    if (token !== floodToken) return; // a newer layer was asked for meanwhile
+    if (map.getLayer("flood")) map.removeLayer("flood");
+    if (map.getSource("flood")) map.removeSource("flood");
+    if (canvas) {
+      map.addSource("flood", { type: "image", url: canvas.toDataURL(), coordinates: BC.corners(bounds) });
+      map.addLayer({ id: "flood", type: "raster", source: "flood",
+        paint: { "raster-fade-duration": 0, "raster-resampling": "nearest", "raster-opacity": 0.8 } }, "towns");
+    }
+    legend(canvas ? ramp : null, canvas ? title : "");
+    document.body.dataset.flood = canvas ? url : "";
+  }
+  function setTowns(list) {
+    state.map.getSource("towns").setData({ type: "FeatureCollection", features: (list || []).filter((t) => t.lat && t.lon).map((t) => ({
+      type: "Feature", properties: { name: t.name }, geometry: { type: "Point", coordinates: [t.lon, t.lat] } })) });
+  }
+  function initMap() {
+    const map = new maplibregl.Map({
+      container: "map", style: BC.osmStyle(BC.cssVar("--map-land")),
+      bounds: [[-10.5, 35.5], [28.5, 58.5]], fitBoundsOptions: { padding: 30 },
+      attributionControl: false, dragRotate: false,
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    map.addControl(new maplibregl.AttributionControl({ compact: false }), "top-right");
+    state.map = map;
+    // as soon as the style is in: the dams do not wait for the basemap tiles
+    return new Promise((resolve) => map.once("style.load", () => {
+      map.addSource("towns", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      map.addLayer({ id: "towns", type: "circle", source: "towns",
+        paint: { "circle-radius": 4, "circle-color": "#ffffff", "circle-stroke-color": "#111111", "circle-stroke-width": 1.5 } });
+      map.addSource("dams", { type: "geojson", data: { type: "FeatureCollection", features: state.eu.dams.map((d) => ({
+        type: "Feature", properties: { gid: d.gid, qa: d.qa, name: d.name, pop: d.pop_first_water_lt1h || 0 },
+        geometry: { type: "Point", coordinates: [d.lon, d.lat] } })) } });
+      map.addLayer({ id: "dams", type: "circle", source: "dams", paint: {
+        "circle-radius": ["interpolate", ["linear"], ["sqrt", ["get", "pop"]], 0, 5, 360, 13],
+        "circle-color": ["match", ["get", "qa"], "ok", QA.ok, "warn", QA.warn, QA.fail],
+        "circle-stroke-color": "#ffffff", "circle-stroke-width": 2 } });
+      map.on("click", "dams", (e) => openDam(e.features[0].properties.gid));
+      map.on("mouseenter", "dams", () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", "dams", () => { map.getCanvas().style.cursor = ""; });
+      resolve();
+    }));
+  }
+  const fit = (b) => state.map.fitBounds([[b[0][1], b[0][0]], [b[1][1], b[1][0]]], { padding: 40, duration: 600 });
+
+  // ---------- views ----------
+  function url(q) {
+    history.replaceState(null, "", q ? `?${q}${params.get("tiles") === "0" ? "&tiles=0" : ""}` : location.pathname + (params.get("tiles") === "0" ? "?tiles=0" : ""));
+  }
+
+  function listView() {
+    state.view = "list";
+    state.dam = null;
+    document.body.dataset.view = "list";
+    url("");
+    const eu = state.eu, qa = eu.qa_counts;
+    const countries = [...new Set(eu.dams.map((d) => d.country))].sort();
+    const rows = eu.dams.filter((d) => !state.country || d.country === state.country)
+      .sort((a, b) => (b.pop_first_water_lt1h || 0) - (a.pop_first_water_lt1h || 0))
+      .map((d) => `<tr class="click" data-gid="${d.gid}"><td>${esc(d.name)}${d.qa !== "ok" ? ` <span class="qa ${d.qa}">${d.qa.toUpperCase()}</span>` : ""}</td>
+        <td>${esc(d.country)}</td><td class="num">${n0(d.pop_first_water_lt1h)}</td><td class="num">${f1(d.flooded_km2)}</td></tr>`).join("");
+    const show = Object.values(state.showcase).map((s) => `<a data-gid="${s.gid}"><b>${esc(s.name)}, ${esc(s.country)}</b>
+      <span>First water within an hour for ${n0(s.pop_first_water_lt1h.min)} to ${n0(s.pop_first_water_lt1h.max)} people, depending on the member.</span></a>`).join("");
+    const cems = Object.values(state.cems).map((c) => `<a data-gid="${c.gid}"><b>${esc(c.dam)} against Copernicus EMS</b>
+      <span>Our earliest member is ahead of or level with the reference on ${Math.round(c.stats.share_ahead * 100)}% of its flooded area; ${Math.round(c.stats.share_missed * 100)}% of it we miss.</span></a>`).join("");
+    const m = state.malpasset, b = state.bimont;
+    $("panel").innerHTML = `
+      <section class="sec"><h1>${eu.dams.length} dams, one breach each</h1>
+        <p class="muted">${esc(eu.scenario)}. The same model and the same rules for every dam. It is a first look at where a failure would reach people fastest, not an official emergency plan.</p>
+        <div class="kpis"><div><b id="kpi-ok">${qa.ok}</b><span>runs passed every check</span></div>
+          <div><b id="kpi-warn">${qa.warn}</b><span>passed with warnings</span></div>
+          <div><b id="kpi-fail">${qa.fail}</b><span>failed and are marked so</span></div></div></section>
+      <section class="sec"><h2>Dams by people reached within the first hour</h2>
+        <div class="row" style="margin:0 0 10px"><select id="country" aria-label="Country"><option value="">All countries</option>
+          ${countries.map((c) => `<option ${c === state.country ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
+        <table id="dams"><thead><tr><th>Dam</th><th>Country</th><th class="num">People, first water under 1 h</th><th class="num">Flooded, km²</th></tr></thead><tbody>${rows}</tbody></table>
+        <p class="muted small" style="margin-top:10px">People: ${esc(eu.population)}.</p></section>
+      <section class="sec"><h2>The deadline comes from an ensemble</h2>
+        <p class="muted small">For five dams, nine runs each with different breach sizes and roughness. The earliest arrival over all of them sets the deadline.</p>
+        <div class="checks" id="showcase" style="margin-top:12px">${show}</div></section>
+      <section class="sec"><h2>How the model was checked</h2>
+        <div class="checks" id="checks">${cems}
+          <a data-check="malpasset"><b>Malpasset, France, 1959: a real failure</b>
+            <span>Observed times at three transformers and high water marks. Our wave is about ${Math.abs(m.summary.dB_pct).toFixed(0)}% early at the far transformers; high water marks within ${m.summary.P_rmse_m} m (RMSE).</span></a>
+          <a data-check="bimont"><b>${esc(b.dam)}, France: against the official plan (PPI)</b>
+            <span>First water at ${b.points.length} points of the French emergency plan, ours next to theirs.</span></a></div></section>`;
+    showFlood(null);
+    setTowns([]);
+    state.map.setLayoutProperty("dams", "visibility", "visible");
+    state.map.fitBounds([[-10.5, 35.5], [28.5, 58.5]], { padding: 30, duration: 600 });
+  }
+
+  function layersOf(d) {
+    const out = [];
+    if (d.layers && d.layers.arrival) for (const k of ["arrival", "depth"]) out.push({ key: k, file: `${DATA}/${d.path}${d.layers[k].file}`, bounds: d.bounds, ramp: k === "depth" ? DEPTH : ARRIVAL });
+    const s = state.showcase[d.gid];
+    if (s) for (const k of ["earliest", "median", "latest"]) out.push({ key: k, file: `${DATA}/showcase/${s.slug}/${s.layers[k].file}`, bounds: s.bounds, ramp: ARRIVAL });
+    const c = state.cems[d.gid];
+    if (c) for (const k of ["cems", "matched", "worst"]) out.push({ key: k, file: `${DATA}/cems/${c.slug}/${c.layers[k].file}`, bounds: c.bounds, ramp: ARRIVAL });
+    return out;
+  }
+
+  function openDam(gid, layer) {
+    const d = state.byGid[gid];
+    if (!d) return listView();
+    state.view = "dam";
+    state.dam = d;
+    document.body.dataset.view = "dam";
+    const layers = layersOf(d);
+    const s = state.showcase[d.gid], c = state.cems[d.gid];
+    state.layer = layers.find((l) => l.key === layer) ? layer : c ? "cems" : s ? "earliest" : "arrival";
+    url(`dam=${d.gid}`);
+    renderDam();
+    if (d.bounds) fit(d.bounds); else state.map.easeTo({ center: [d.lon, d.lat], zoom: 10 });
+  }
+
+  function renderDam() {
+    const d = state.dam, layers = layersOf(d), s = state.showcase[d.gid], c = state.cems[d.gid];
+    const active = layers.find((l) => l.key === state.layer);
+    const buttons = layers.map((l) => `<button type="button" class="btn${l.key === state.layer ? " on" : ""}" data-layer="${l.key}" aria-pressed="${l.key === state.layer}">${esc(LAYER_NAMES[l.key])}</button>`).join("");
+    const reasons = d.qa_reasons.length ? `<ul class="reasons">${d.qa_reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>` : "";
+    let towns;
+    if (c) {
+      towns = `<h2>Towns: first water, ours against Copernicus EMS</h2>
+        <table id="towns"><thead><tr><th>Town</th><th class="num">Copernicus EMS</th><th class="num">Ours, same breach</th><th class="num">Ours, earliest of ${c.stats.members}</th></tr></thead><tbody>
+        ${c.towns.map((t) => `<tr><td>${esc(t.name)}</td><td class="num">${hm(t.cems_h)}</td><td class="num">${hm(t.matched_h)}</td><td class="num"><b>${hm(t.worst_h)}</b></td></tr>`).join("")}</tbody></table>
+        <p class="muted small" style="margin-top:10px">Reference: ${esc(c.reference)}. A plan is safe when our earliest time is not later than the reference.</p>`;
+    } else if (s) {
+      towns = `<h2>Towns: first water over the ${s.n_members} members</h2>
+        <table id="towns"><thead><tr><th>Town</th><th class="num">Earliest</th><th class="num">Median</th><th class="num">Latest</th></tr></thead><tbody>
+        ${s.towns.map((t) => `<tr><td>${esc(t.name)}</td><td class="num"><b>${hm(t.earliest_h)}</b></td><td class="num">${hm(t.median_h)}</td><td class="num">${hm(t.latest_h)}</td></tr>`).join("")}</tbody></table>
+        <p class="muted small" style="margin-top:10px">${esc(s.deadline_rule)}.</p>`;
+    } else {
+      towns = `<h2>Towns: first water after the breach</h2>` + (!layers.length
+        ? `<p class="muted small">The run failed its checks and gives no times.</p>` : d.towns && d.towns.length
+        ? `<table id="towns"><thead><tr><th>Town</th><th class="num">People</th><th class="num">First water</th><th class="num">Deepest, m</th></tr></thead><tbody>
+          ${d.towns.map((t) => `<tr><td>${esc(t.name)}</td><td class="num">${n0(t.pop)}</td><td class="num"><b>${hm(t.first_water_h)}</b></td><td class="num">${f1(t.max_depth_m)}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="muted small">No town in the flooded area.</p>`);
+    }
+    const stats = c ? `<section class="sec" id="cems-stats"><h2>Against Copernicus EMS</h2>
+        <div class="kpis"><div><b>${Math.round(c.stats.share_ahead * 100)}%</b><span>of the reference area where our earliest member is not late</span></div>
+          <div><b>${Math.round(c.stats.share_missed * 100)}%</b><span>of the reference area we do not flood</span></div>
+          <div><b>${c.stats.zone_csi.toFixed(2)}</b><span>overlap of the flooded areas (CSI), same breach</span></div></div></section>` : "";
+    $("panel").innerHTML = `
+      <section class="sec"><button type="button" class="btn back" id="back">All dams</button>
+        <h1 id="dam-name">${esc(d.name)} <span class="qa ${d.qa}">${d.qa === "ok" ? "CHECKS PASSED" : d.qa.toUpperCase()}</span></h1>
+        <p class="muted">${esc(d.country)}${d.river ? `, river ${esc(d.river)}` : ""}</p>${reasons}
+        <dl class="facts">
+          <dt>Dam</dt><dd>${esc(d.kind)}, ${n0(d.height_m)} m high, reservoir ${n0(d.volume_mcm)} million m³</dd>
+          <dt>Breach in the model</dt><dd>${esc(d.breach.rule)}</dd>
+          <dt>Peak flow</dt><dd>${n0(d.q_peak_m3s)} m³/s</dd>
+          <dt>Flooded</dt><dd>${f1(d.flooded_km2)} km², of it built-up ${f1(d.built_flooded_km2)} km²</dd>
+          <dt>People in the flooded area</dt><dd id="dam-pop">${n0(d.pop_exposed)} (estimate)</dd>
+          <dt>First water under 1 h</dt><dd>${n0(d.pop_first_water_lt1h)} people (estimate)</dd>
+        </dl>
+        ${layers.length ? `<div class="row" id="layers">${buttons}</div>` : `<p class="muted small" style="margin-top:10px">This run flooded nothing, so there is no map.</p>`}</section>
+      ${stats}
+      <section class="sec">${towns}</section>`;
+    if (active) showFlood(active.file, active.bounds, active.ramp, LAYER_NAMES[active.key]); else showFlood(null);
+    setTowns(c ? c.towns : layers.length ? d.towns : []);
+    document.body.dataset.layer = active ? active.key : "";
+  }
+
+  function malpassetView() {
+    state.view = "malpasset";
+    document.body.dataset.view = "malpasset";
+    url("check=malpasset");
+    const m = state.malpasset;
+    const tr = m.transformers.map((t) => `<tr><td>Transformer ${esc(t.id)}</td><td class="num">${n0(t.observed_s)} s</td><td class="num"><b>${n0(t.model_s)} s</b></td></tr>`).join("");
+    const others = Object.entries(m.other_codes).filter(([, v]) => v.B).map(([name, v]) =>
+      `<tr><td>${esc(name)}</td><td class="num">${v.A} s</td><td class="num">${v.B} s</td><td class="num">${v.C} s</td></tr>`).join("");
+    $("panel").innerHTML = `
+      <section class="sec"><button type="button" class="btn back" id="back">All dams</button>
+        <h1>Malpasset, 1959</h1><p class="muted">${esc(m.event)}. ${esc(m.run)}.</p>
+        <canvas id="malpasset-img" style="width:100%;height:auto;margin-top:12px;border:1px solid var(--rule);image-rendering:pixelated"></canvas>
+        <p class="muted small">Deepest water in our run, on the local grid of the test case (not on the map).</p></section>
+      <section class="sec"><h2>When the wave cut the three transformers</h2>
+        <table id="transformers"><thead><tr><th></th><th class="num">Observed</th><th class="num">Our model</th></tr></thead><tbody>${tr}</tbody></table>
+        <p class="muted small" style="margin-top:10px">Our wave is early, by ${Math.abs(m.summary.dB_pct)}% at B and ${Math.abs(m.summary.dC_pct)}% at C. For a deadline, early is the safe side.</p></section>
+      <section class="sec"><h2>High water marks</h2>
+        <dl class="facts"><dt>Police marks P1 to P17</dt><dd>bias ${m.summary.P_bias_m} m, RMSE ${m.summary.P_rmse_m} m</dd>
+          <dt>Physical model gauges S6 to S14</dt><dd>bias ${m.summary.S_bias_m} m, RMSE ${m.summary.S_rmse_m} m</dd>
+          <dt>Marks our model leaves dry</dt><dd>${esc(m.summary.P_dry.join(", "))}</dd></dl>
+        <h2 style="margin-top:18px">Other codes at the transformers</h2>
+        <table><thead><tr><th>Code</th><th class="num">A</th><th class="num">B</th><th class="num">C</th></tr></thead><tbody>${others}</tbody></table>
+        <p class="muted small" style="margin-top:10px">${esc(m.observed_source)}.</p></section>`;
+    paint(`${DATA}/malpasset/${m.layers.depth.file}`, DEPTH).then((c) => {
+      const el = $("malpasset-img");
+      if (!el) return;
+      el.width = c.width; el.height = c.height;
+      el.getContext("2d").drawImage(c, 0, 0);
+    });
+    showFlood(null);
+    setTowns([]);
+    legend(DEPTH, "Deepest water");
+  }
+
+  function bimontView() {
+    state.view = "bimont";
+    document.body.dataset.view = "bimont";
+    url("check=bimont");
+    const b = state.bimont;
+    const rows = b.points.map((p) => {
+      const auto = p.N.auto, exc = p.N.exc_kind5925, ens = p.ensemble.exc_kind5925;
+      return `<tr><td>${esc(p.place)}<br><span class="muted small">${esc(p.commune)}</span></td><td class="num">${p.ppi_min === null ? "none" : f1(p.ppi_min)}</td>
+        <td class="num">${auto && auto.front_min !== null && auto.front_min !== undefined ? f1(auto.front_min) : "dry"}</td>
+        <td class="num"><b>${exc && exc.front_min !== null && exc.front_min !== undefined ? f1(exc.front_min) : "dry"}</b></td>
+        <td class="num">${ens && ens.min !== null && ens.min !== undefined ? `${f1(ens.min)} to ${f1(ens.max)}` : "dry"}</td></tr>`;
+    }).join("");
+    $("panel").innerHTML = `
+      <section class="sec"><button type="button" class="btn back" id="back">All dams</button>
+        <h1>${esc(b.dam)}, ${esc(b.country)}</h1>
+        <p class="muted">${esc(b.reference)}.</p></section>
+      <section class="sec"><h2>First water, minutes after the failure</h2>
+        <table id="ppi"><thead><tr><th>Point</th><th class="num">PPI</th><th class="num">Ours, automatic</th><th class="num">Ours, arch dam</th><th class="num">Ensemble, arch dam</th></tr></thead><tbody>${rows}</tbody></table>
+        <p class="muted small" style="margin-top:10px">Automatic: ${esc(b.variants.auto)}. Arch dam: ${esc(b.variants.exc_kind5925)}.</p></section>`;
+    showFlood(null);
+    setTowns([]);
+  }
+
+  $("panel").addEventListener("click", (e) => {
+    if (e.target.id === "back") return listView();
+    const layer = e.target.closest("[data-layer]");
+    if (layer) { state.layer = layer.dataset.layer; return renderDam(); }
+    const check = e.target.closest("[data-check]");
+    if (check) return check.dataset.check === "malpasset" ? malpassetView() : bimontView();
+    const dam = e.target.closest("[data-gid]");
+    if (dam) return openDam(Number(dam.dataset.gid));
+  });
+  $("panel").addEventListener("change", (e) => {
+    if (e.target.id === "country") { state.country = e.target.value; listView(); }
+  });
+
+  async function start() {
+    const J = BC.getJSON;
+    const [eu, index, malpasset, bimont, salto, turano] = await Promise.all([
+      J(`${DATA}/eu/index.json`), J(`${DATA}/showcase/index.json`), J(`${DATA}/malpasset/malpasset.json`),
+      J(`${DATA}/ppi/bimont.json`), J(`${DATA}/cems/salto/compare.json`), J(`${DATA}/cems/turano/compare.json`)]);
+    const ensembles = await Promise.all(index.dams.map((d) => J(`${DATA}/${d.path}ensemble.json`)));
+    Object.assign(state, { eu, malpasset, bimont });
+    for (const d of eu.dams) state.byGid[d.gid] = d;
+    for (const s of ensembles) state.showcase[s.gid] = s;
+    state.cems[salto.gid] = { ...salto, slug: "salto" };
+    state.cems[turano.gid] = { ...turano, slug: "turano" };
+    await initMap();
+    if (params.get("check") === "malpasset") malpassetView();
+    else if (params.get("check") === "bimont") bimontView();
+    else if (params.get("dam")) openDam(Number(params.get("dam")), params.get("layer"));
+    else listView();
+    document.body.dataset.ready = "1";
+  }
+  start().catch((err) => {
+    $("panel").innerHTML = `<section class="sec">Could not load the dams: ${esc(err.message)}</section>`;
+  });
+})();

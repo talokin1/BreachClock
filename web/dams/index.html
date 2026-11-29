@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BreachClock. Breach screening of 113 dams in the EU from open data, and how the flood model was checked.">
+  <title>BreachClock Dams</title>
+  <link rel="icon" href="../citizen/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../vendor/maplibre-gl/maplibre-gl.css?v=12">
+  <link rel="stylesheet" href="../shared/tokens.css?v=12">
+  <link rel="stylesheet" href="style.css?v=12">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" id="demo-home" href="../" title="About BreachClock">BreachClock</a>
+    <b class="title">Dams in the EU</b>
+    <span class="tag">SCREENING, NOT AN EMERGENCY PLAN</span>
+    <nav>
+      <a href="../console/">Operator console</a>
+      <a href="../damage/">Damage assessment</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="mapcol">
+      <div id="map" aria-label="Map"></div>
+      <div class="legend" id="legend"></div>
+      <div class="attr">Contains modified Copernicus Sentinel data · Copernicus DEM · Map © OpenStreetMap contributors</div>
+    </section>
+    <aside class="panel" id="panel"><section class="sec muted">Loading the dams…</section></aside>
+  </main>
+
+  <script src="../vendor/maplibre-gl/maplibre-gl.js?v=12"></script>
+  <script src="../shared/plan.js?v=12"></script>
+  <script src="app.js?v=12"></script>
+</body>
+</html>

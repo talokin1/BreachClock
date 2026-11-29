@@ -1,6 +1,5 @@
 {
  "spec": "EWSS CAMF Issue 1.2, March 2026 - https://www.gsc-europa.eu/node/7779",
- "config": "outputs/team/final/config.json",
  "scenario": {
   "breach_utc": "2023-06-05T23:50:00",
   "breach_kyiv": "2023-06-06T02:50:00"

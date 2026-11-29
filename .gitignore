@@ -1,5 +1,4 @@
 # Public product repository. Only the application goes here.
-# Development and agent material stays in the team repository.
 AGENTS.md
 CLAUDE.md
 GEMINI.md

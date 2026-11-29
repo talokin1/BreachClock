@@ -58,7 +58,8 @@
     if (new URLSearchParams(global.location.search).get("tiles") === "0") return style;
     style.sources.osm = { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19,
       attribution: "© OpenStreetMap contributors" };
-    style.layers.push({ id: "osm", type: "raster", source: "osm" });
+    // grey, so the green of forests and parks is not taken for safe ground
+    style.layers.push({ id: "osm", type: "raster", source: "osm", paint: { "raster-saturation": -1, "raster-opacity": 0.85 } });
     return style;
   }
   // [[south, west], [north, east]] -> the four corners MapLibre wants for an image
@@ -88,7 +89,7 @@
     });
   }
 
-  // Areas the operator draws on the console: circles of four kinds.
+  // Areas the operator draws on the console: polygons of four kinds.
   //   evac     evacuation point: routes end there when it can be reached
   //   blocked  nobody may enter (occupied ground, road works); people inside may still leave
   //   safe     dry ground the operator adds to the safe zone
@@ -100,11 +101,10 @@
     load() {
       try {
         const list = JSON.parse(global.localStorage.getItem(OP_KEY) || "[]");
-        return Array.isArray(list) ? list.filter((a) => a && OP_KINDS.includes(a.kind) &&
-          Number.isFinite(a.lat) && Number.isFinite(a.lon) && a.r > 0) : [];
+        return Array.isArray(list) ? list.map(normArea).filter(Boolean).map(stored) : [];
       } catch (e) { return []; }
     },
-    save(list) { try { global.localStorage.setItem(OP_KEY, JSON.stringify(list)); } catch (e) { /* private mode */ } },
+    save(list) { try { global.localStorage.setItem(OP_KEY, JSON.stringify(list.map(stored))); } catch (e) { /* private mode */ } },
     key: OP_KEY,
   };
   function circleRing(a, steps = 64) {
@@ -115,8 +115,32 @@
     }
     return ring;
   }
-  const inArea = (a, lat, lon) =>
-    Math.hypot((lon - a.lon) * Math.cos((a.lat * Math.PI) / 180), lat - a.lat) * 111320 <= a.r;
+  const stored = (a) => ({ id: a.id, kind: a.kind, name: a.name, ring: a.ring });
+  // An area as the engine uses it: its corners [lon, lat], their box, and a middle for the label.
+  // An area saved by an earlier version as a circle becomes a polygon of 32 corners.
+  function normArea(a) {
+    if (!a || !OP_KINDS.includes(a.kind)) return null;
+    const ok = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+    let ring = Array.isArray(a.ring) ? a.ring.filter(ok).map((p) => [p[0], p[1]]) : [];
+    if (ring.length < 3 && Number.isFinite(a.lat) && Number.isFinite(a.lon) && a.r > 0) ring = circleRing(a, 32).slice(0, -1);
+    if (ring.length > 3 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]) ring.pop();
+    if (ring.length < 3) return null;
+    let w = Infinity, e = -Infinity, s = Infinity, n = -Infinity, cx = 0, cy = 0;
+    for (const [x, y] of ring) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); cx += x; cy += y; }
+    return { id: a.id, kind: a.kind, name: a.name, ring, box: [w, s, e, n], lon: cx / ring.length, lat: cy / ring.length };
+  }
+  // point in polygon, by counting the edges a ray to the east crosses
+  function inArea(a, lat, lon) {
+    const b = a.box;
+    if (lon < b[0] || lon > b[2] || lat < b[1] || lat > b[3]) return false;
+    let inside = false;
+    const r = a.ring;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1];
+      if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
 
   const DRIER_BY_M = 0.1; // a refuge has to be at least this much drier than where the person stands
 
@@ -186,7 +210,7 @@
     floods(i) { return this.n.deadline[i] !== null || (this.n.water_depth[i] || 0) > 0; }
     setOperator(areas) {
       const n = this.n, count = this.count;
-      this.areas = (areas || []).map((a) => ({ ...a, nodes: 0, usable: 0 }));
+      this.areas = (areas || []).map(normArea).filter(Boolean).map((a) => ({ ...a, nodes: 0, usable: 0 }));
       this._deadlines.clear();
       const by = (kind) => this.areas.filter((a) => a.kind === kind);
       const blocked = by("blocked"), evac = by("evac"), add = by("safe"), cut = by("unsafe");
@@ -247,7 +271,7 @@
     }
     areasGeoJSON() {
       return { type: "FeatureCollection", features: this.areas.map((a) => ({ type: "Feature",
-        properties: { kind: a.kind, id: a.id }, geometry: { type: "Polygon", coordinates: [circleRing(a)] } })) };
+        properties: { kind: a.kind, id: a.id }, geometry: { type: "Polygon", coordinates: [a.ring.concat([a.ring[0]])] } })) };
     }
     // road pieces nobody may enter
     blockedGeoJSON() {
@@ -705,5 +729,5 @@
   }
 
   global.BC = { esc, fmtDuration, fmtT, leftParts, initTheme, cssVar, blankStyle, osmStyle, corners, getJSON, getImageData,
-    loadPlan, Plan, addPlanLayers, operator, ROUTING };
+    loadPlan, Plan, addPlanLayers, operator, circleRing, ROUTING };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,6 +1,5 @@
 # Publishes the demo site (the web/ folder) to GitHub Pages from the public product repository.
 # In that repository's settings, Pages source must be set to "GitHub Actions".
-# In the private team repository this job is skipped.
 name: Demo site
 
 on:
