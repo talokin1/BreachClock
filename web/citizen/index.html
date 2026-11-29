@@ -7,14 +7,15 @@
   <title>BreachClock</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../vendor/maplibre-gl/maplibre-gl.css?v=18">
-  <link rel="stylesheet" href="../shared/tokens.css?v=18">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="../vendor/maplibre-gl/maplibre-gl.css?v=19">
+  <link rel="stylesheet" href="../shared/tokens.css?v=19">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
   <header class="top">
     <div>
       <div class="dam" id="dam-name">Loading plan…</div>
+      <select class="dam-select" id="dam-select" aria-label="The dam you live near" hidden></select>
       <div class="sub">
         <span id="badge-hindcast" hidden>hindcast 2023</span>
       </div>
@@ -48,6 +49,8 @@
     <p class="loc-msg" id="loc-msg" hidden></p>
   </div>
 
+  <p class="plan-note" id="plan-note" hidden></p>
+
   <div class="actions" id="actions"></div>
   <section class="steps" id="steps" hidden></section>
 
@@ -78,9 +81,9 @@
     <div class="row"><a class="link" id="demo-home" href="../" target="_top">About BreachClock</a></div>
   </footer>
 
-  <script src="../vendor/maplibre-gl/maplibre-gl.js?v=18"></script>
-  <script src="../shared/plan.js?v=18"></script>
-  <script src="../shared/cases.js?v=18"></script>
-  <script src="app.js?v=18"></script>
+  <script src="../vendor/maplibre-gl/maplibre-gl.js?v=19"></script>
+  <script src="../shared/plan.js?v=19"></script>
+  <script src="../shared/cases.js?v=19"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>

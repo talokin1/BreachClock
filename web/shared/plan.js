@@ -475,7 +475,9 @@
       if (!w) return null;
       const [[south, west], [north, east]] = w.bounds;
       const col = Math.floor(((lon - west) / (east - west)) * w.canvas.width);
-      const row = Math.floor(((north - lat) / (north - south)) * w.canvas.height);
+      // a raster in Web Mercator has rows that are even in the projected y, not in latitude
+      const y = w.mercator ? (v) => Math.log(Math.tan(Math.PI / 4 + (v * Math.PI) / 360)) : (v) => v;
+      const row = Math.floor(((y(north) - y(lat)) / (y(north) - y(south))) * w.canvas.height);
       if (row < 0 || col < 0 || row >= w.canvas.height || col >= w.canvas.width) return null;
       const minute = w.minute[row * w.canvas.width + col];
       return minute < 0 ? null : minute * 60;
@@ -551,6 +553,27 @@
     }
   }
 
+  // The arrival raster of a plan: every pixel holds the minute its water arrives.
+  function setWater(plan, water, bounds, mercator) {
+    const minute = new Int32Array(water.width * water.height);
+    for (let i = 0, p = 0; i < minute.length; i++, p += 4) {
+      minute[i] = water.data[p + 3] === 0 ? -1 : water.data[p] * 256 + water.data[p + 1];
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = water.width;
+    canvas.height = water.height;
+    plan.water = { minute, canvas, pixels: canvas.getContext("2d").createImageData(water.width, water.height), bounds, mercator };
+  }
+  // The simplified plan of another dam: one file with the roads, and the arrival raster it was
+  // built on. No raster of safe ground and none of rivers: the roads carry both.
+  async function loadDamPlan(url, floodBase) {
+    const file = await getJSON(url);
+    const plan = new Plan(file.meta, file.index);
+    plan.base = url;
+    setWater(plan, await getImageData(`${floodBase}/${file.meta.water.file}`), file.meta.water.bounds, true);
+    return plan;
+  }
+
   // base: folder of one plan ("../data/kakhovka/car"). Rasters are shared by the car and the
   // walk plan, so they are read from `rasters` when the folder itself does not carry them.
   async function loadPlan(base, rasters) {
@@ -561,14 +584,7 @@
     plan.files = { water: `${r}/${meta.water.file}`, safe: `${r}/${meta.safe_ground.file}`, standing: `${r}/${meta.standing_water.file}` };
     const [water, standing, safe] = await Promise.all([
       getImageData(plan.files.water), getImageData(plan.files.standing), getImageData(plan.files.safe)]);
-    const minute = new Int32Array(water.width * water.height);
-    for (let i = 0, p = 0; i < minute.length; i++, p += 4) {
-      minute[i] = water.data[p + 3] === 0 ? -1 : water.data[p] * 256 + water.data[p + 1];
-    }
-    const canvas = document.createElement("canvas");
-    canvas.width = water.width;
-    canvas.height = water.height;
-    plan.water = { minute, canvas, pixels: canvas.getContext("2d").createImageData(water.width, water.height), bounds: meta.water.bounds };
+    setWater(plan, water, meta.water.bounds, false);
     const grid = new Uint8Array(standing.width * standing.height);
     for (let i = 0, p = 3; i < grid.length; i++, p += 4) grid[i] = standing.data[p] > 0 ? 1 : 0;
     plan.wet = { grid, width: standing.width, height: standing.height, bounds: meta.standing_water.bounds, data: standing };
@@ -608,10 +624,12 @@
     const paintWater = (t) => (routing
       ? plan.paintWater(t, ROUTING.water, ROUTING.fresh, 170, 230)
       : plan.paintWater(t, v("--water-all"), v("--river")));
-    canvas("safe", paintSafe(), plan.safe.bounds, 1);
+    // opts.extent: before an event the whole flood of the plan stays on the map, pale
+    const extent = !!(opts && opts.extent);
+    if (plan.safe) canvas("safe", paintSafe(), plan.safe.bounds, 1);
     // Rivers and lakes: drawn by the page without a basemap. With opts.routing the basemap has
     // them, in its own blue, and the flood lies over it half transparent, as on the routing page.
-    if (!routing) img("standing", Plan.tint(plan.wet.data, v("--river"), 255), plan.wet.bounds);
+    if (!routing && plan.wet) img("standing", Plan.tint(plan.wet.data, v("--river"), 255), plan.wet.bounds);
     paintWater(0);
     canvas("water", plan.water.canvas, plan.water.bounds, routing ? 0.55 : 1);
     map.addSource("roads", { type: "geojson", data: plan.networkGeoJSON() });
@@ -702,8 +720,9 @@
       const minute = t === null ? -1 : Math.floor(t / 60);
       if (minute !== last) {
         last = minute;
-        map.setLayoutProperty("water", "visibility", t === null ? "none" : "visible");
-        if (t !== null) {
+        map.setLayoutProperty("water", "visibility", t === null && !extent ? "none" : "visible");
+        if (extent) map.setPaintProperty("water", "raster-opacity", t === null ? 0.3 : 1);
+        if (t !== null || extent) {
           paintWater(t);
           refresh("water");
         }
@@ -722,13 +741,12 @@
     function setOperator() {
       map.getSource("op-areas").setData(plan.areasGeoJSON());
       map.getSource("op-roads").setData(plan.blockedGeoJSON());
-      paintSafe();
-      refresh("safe");
+      if (plan.safe) { paintSafe(); refresh("safe"); }
     }
     function setNetwork() { map.getSource("roads").setData(plan.networkGeoJSON()); }
     return { setTime, setRoute, setOperator, setNetwork };
   }
 
   global.BC = { esc, fmtDuration, fmtT, leftParts, initTheme, cssVar, blankStyle, osmStyle, corners, getJSON, getImageData,
-    loadPlan, Plan, addPlanLayers, operator, circleRing, ROUTING };
+    loadPlan, loadDamPlan, Plan, addPlanLayers, operator, circleRing, ROUTING };
 })(typeof window !== "undefined" ? window : globalThis);

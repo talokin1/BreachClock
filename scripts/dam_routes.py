@@ -243,6 +243,10 @@ def build(dam: dict, raster_path: Path, raster_bounds, raster_label: str, depth_
             "counts": {"nodes": count, "edges": len(eu), "nodes_flooded": sum(1 for a in arrive if a is not None),
                        "nodes_safe": int(sum(safe)), "edges_closing": sum(1 for c in close if c is not None)},
             "last_close_s": last_close,
+            "country": dam.get("country"), "dam_lonlat": [dam["lon"], dam["lat"]],
+            # the raster the plan was built on, for the resident app; path from web/data/flood
+            "water": {"file": raster_path.relative_to(FLOOD).as_posix(), "bounds": raster_bounds, "projection": "EPSG:3857",
+                      "encoding": "minute = R * 256 + G, alpha 0 where water never arrives"},
         },
         "index": {
             "nodes": {"lon": lon, "lat": lat, "safe": safe, "dry": dry, "deadline": deadline,

@@ -23,6 +23,7 @@ Address parameters:
 | `case=kherson` | both | opens one of the example places from `shared/cases.js`: the point and the moment |
 | `lat=46.63&lon=32.61` | both | opens any point of the plan |
 | `event=0` | resident app | shows the screen before an event |
+| `dam=4012` | resident app | opens the simplified plan of another dam (the list in the header) |
 | `tiles=0` | console | leaves out the OpenStreetMap basemap (tests, no network) |
 | `profile=walk` | console | opens the walking plan |
 | `demo=1` | console | runs the replay by itself |
@@ -114,3 +115,14 @@ per settlement on the right bank only.
 Two buttons under the map: "On the map" (tap a point) and "Automatic" (the device position, through the
 browser's geolocation; the place then follows the device). A position outside the plan, or a refused permission,
 is said in words and the place on screen stays.
+
+## The dam in the resident app
+
+The list in the header chooses the dam the resident lives near: Kakhovka (the full plan, the 2023 hindcast) or
+one of the seven EU dams that have a simplified road plan in `data/flood/routes/` (built by
+`scripts/dam_routes.py`). Another dam opens the screen before an event only: the time to leave counted from the
+breach, the way to safe ground, the first road to close and the flood of the model run, pale, on the map. It has a
+driving plan only, no example places and no operator areas, and is labelled "screening, not an emergency plan".
+The home is kept per dam (`bc.home.<gid>`); a dam opened for the first time starts on a flooded street in the
+middle of the flood. "Automatic" names another dam of the list when the device is within 80 km of it and outside
+the open plan.

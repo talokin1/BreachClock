@@ -271,3 +271,10 @@ body[data-kind="stay"]:not([data-show-map]) .foot { margin-top: 16px; }
 .loc-btns .btn { width: 100%; justify-content: center; text-align: center; }
 .loc-btns .btn[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
 .loc-msg { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+
+/* ---------- the dam you live near ---------- */
+.dam-select { font: inherit; font-size: 15px; font-weight: 700; color: var(--ink); background: var(--ground);
+  border: 1px solid var(--ink); border-radius: 3px; padding: 6px 6px 4px; max-width: 56vw; min-height: 36px; }
+.dam-select:focus-visible { outline: 3px solid var(--soon); outline-offset: 2px; }
+.plan-note { padding: 10px 16px 0; font-size: 12px; color: var(--ink-2); }
+.legend i.sw.pale { opacity: 0.45; }

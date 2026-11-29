@@ -477,3 +477,41 @@ def test_automatic_location_outside_the_plan_or_refused_says_so_and_keeps_the_pl
         assert page.text_content("#card-left").strip() == "23min"
     finally:
         ctx.close()
+
+
+def test_resident_chooses_the_dam_and_gets_its_plan(browser, web_server):
+    ctx, page = open_app(browser, web_server, query="?event=0")
+    try:
+        assert page.evaluate("document.body.dataset.dam") == "kakhovka"
+        options = page.eval_on_selector_all("#dam-select option", "els => els.map(e => e.textContent)")
+        assert options[0].startswith("Kakhovka") and len(options) == 8
+        page.select_option("#dam-select", "4012")
+        page.wait_for_selector("body[data-dam='4012'][data-map-ready='1']", timeout=60000)
+        assert "dam=4012" in page.url
+        assert page.input_value("#dam-select") == "4012"
+        assert "screening" in text(page, "#badge-hindcast")
+        assert "Simplified plan" in text(page, "#plan-note")
+        # the first place of another dam is a flooded street with a deadline and a way out
+        assert page.evaluate("document.body.dataset.kind") == "leave"
+        assert text(page, "#card-left") and text(page, "#card-dest")
+        assert page.is_hidden("#btn-places") and page.query_selector("#btn-walk") is None
+        # a home set here is kept for this dam only
+        page.click("#btn-loc-map")
+        page.click("#map", position={"x": 120, "y": 90})
+        assert page.evaluate("localStorage.getItem('bc.home')") is None
+        page.select_option("#dam-select", "")
+        page.wait_for_selector("body[data-dam='kakhovka'][data-map-ready='1']", timeout=60000)
+        assert "dam=" not in page.url
+        assert page.is_visible("#btn-places")
+    finally:
+        ctx.close()
+
+
+def test_position_near_another_dam_names_it(browser, web_server):
+    ctx, page = open_app(browser, web_server, geolocation=(42.30, 12.95), query="?event=0")
+    try:
+        page.click("#btn-loc-auto")
+        page.wait_for_function("document.getElementById('loc-msg').textContent.includes('dam')")
+        assert "Turano dam" in text(page, "#loc-msg") or "Salto dam" in text(page, "#loc-msg")
+    finally:
+        ctx.close()

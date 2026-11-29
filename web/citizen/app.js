@@ -17,7 +17,22 @@
   BC.initTheme();
   const params = new URLSearchParams(location.search);
   const CASES = window.BC_CASES || [];
-  const CASE = CASES.find((c) => c.id === params.get("case")) || null;
+  // The dams a resident can choose. Kakhovka is the full plan (the 2023 hindcast). The others
+  // are simplified plans from the EU screening: a flood model run and the roads around it.
+  const KAKHOVKA = { name: "Kakhovka", country: "Ukraine", lat: 46.7776, lon: 33.3714 };
+  const DAMS = [
+    { gid: 3866, name: "Monteynard", country: "France", lat: 44.96017, lon: 5.69088 },
+    { gid: 3798, name: "Fantanele", country: "Romania", lat: 46.66717, lon: 23.05883 },
+    { gid: 4043, name: "Susqueda", country: "Spain", lat: 41.97951, lon: 2.52544 },
+    { gid: 1350, name: "Slapy", country: "Czechia", lat: 49.82429, lon: 14.43021 },
+    { gid: 3737, name: "Brombach", country: "Germany", lat: 49.12702, lon: 10.96286 },
+    { gid: 4012, name: "Salto", country: "Italy", lat: 42.27766, lon: 13.02708 },
+    { gid: 4018, name: "Turano", country: "Italy", lat: 42.23111, lon: 12.94413 },
+  ];
+  const DAM = DAMS.find((d) => String(d.gid) === params.get("dam")) || null;
+  const HOME_KEY = DAM ? `bc.home.${DAM.gid}` : "bc.home"; // one home per dam
+  const NEAR_DAM_M = 80000; // a position this close to another dam gets a hint to choose it
+  const CASE = DAM ? null : CASES.find((c) => c.id === params.get("case")) || null;
   const $ = (id) => document.getElementById(id);
   const esc = BC.esc;
   const store = {
@@ -167,9 +182,10 @@
 
   function safeCard(c) {
     const dry = c.kind === "dry";
+    const run = DAM ? "in the flood model run for this dam" : "in any scenario";
     return `<h1 class="head" id="card-headline">${dry ? "Stay ready." : "Stay here."}</h1>` +
-      `<p class="say">${dry ? "Water does not reach your street in any scenario, but the flood is close."
-        : "Water does not reach this place in any scenario."}</p>` +
+      `<p class="say">${dry ? `Water does not reach your street ${run}, but the flood is close.`
+        : `Water does not reach this place ${run}.`}</p>` +
       `<ol class="todo"><li>Keep the roads free. People from the flooded streets are driving up here.</li>` +
       `<li>Do not go down to the river to look or to help.</li>` +
       `<li>Follow official alerts on your phone and radio.</li></ol>`;
@@ -225,6 +241,7 @@
   }
 
   function seg() {
+    if (DAM) return ""; // the simplified plan of another dam has a driving plan only
     const on = (p) => (state.profile === p ? " on" : "");
     return `<button type="button" id="btn-car" class="btn${on("car")}" aria-pressed="${state.profile === "car"}">By car</button>` +
       `<button type="button" id="btn-walk" class="btn${on("walk")}" aria-pressed="${state.profile === "walk"}">On foot</button>`;
@@ -233,7 +250,7 @@
   // A point farther than FAR_AWAY_M from every road of the plan is outside it: no card for it.
   function outsideCard() {
     return `<h1 class="head small" id="card-headline">Outside the plan</h1>` +
-      `<p class="say">This place is outside the plan for the Kakhovka dam. Pick a point closer to the river.</p>`;
+      `<p class="say">This place is outside the plan for the ${esc((DAM || KAKHOVKA).name)} dam. Pick a point closer to the river.</p>`;
   }
 
   function render(force) {
@@ -341,7 +358,8 @@
     const noWayOut = refuge || c.kind === "refuge" || c.kind === "nowhere" || c.kind === "stay";
     let html = !route ? "" : refuge ? chip("ln refuge", "Way to high ground") : chip("ln route", "Your route");
     if (!c.live) {
-      html += chip("ln later", "Will be cut by the flood") + chip("ln never", "Does not flood");
+      html += chip("ln later", "Will be cut by the flood") + chip("ln never", "Does not flood") +
+        (DAM ? chip("sw water pale", "Flood of the model run") : "");
     } else {
       html += chip("ln closed", "Road closed") + chip("ln soon", "Closes soon") + chip("ln later", "Closes later") +
         chip("sw water", "Flooded") + (noWayOut ? "" : chip("sw safe", "Safe ground"));
@@ -356,7 +374,8 @@
       container: "map",
       style: BC.blankStyle(BC.cssVar("--map-land")),
       bounds: plan.bounds(),
-      maxBounds: [[31.9, 46.2], [34.0, 47.1]],
+      maxBounds: DAM ? [[plan.bounds()[0][0] - 0.5, plan.bounds()[0][1] - 0.4], [plan.bounds()[1][0] + 0.5, plan.bounds()[1][1] + 0.4]]
+        : [[31.9, 46.2], [34.0, 47.1]],
       attributionControl: false,
       dragRotate: false,
       pitchWithRotate: false,
@@ -364,7 +383,7 @@
     state.map = map;
     map.touchZoomRotate.disableRotation();
     map.on("load", () => {
-      state.layers = BC.addPlanLayers(map, plan);
+      state.layers = BC.addPlanLayers(map, plan, DAM ? { extent: true } : undefined);
       document.body.dataset.mapReady = "1";
       render(true);
     });
@@ -560,13 +579,27 @@
     const [lon, lat] = state.fix;
     if (state.plan.nearest(lat, lon, 1).metres > FAR_AWAY_M) {
       state.auto = false;
-      state.locMsg = "Your position is outside the area of this plan. Choose a point on the map.";
+      const other = nearestDam(lat, lon);
+      state.locMsg = other
+        ? `Your position is outside this plan and near the ${other.name} dam. Choose that dam in the list at the top.`
+        : "Your position is outside the area of this plan. Choose a point on the map.";
       return updateLoc();
     }
     const moved = !state.home || Math.hypot((state.home.lon - lon) * Math.cos((lat * Math.PI) / 180), state.home.lat - lat) * 111320 > 30;
     state.locMsg = "Location from your device (GNSS, Galileo). It is not sent anywhere.";
     updateLoc();
     if (moved) setHome({ lat, lon });
+  }
+  // Another dam of the list within NEAR_DAM_M of a position, the nearest one. Worked out on the
+  // phone from the list above: the position is not sent anywhere.
+  function nearestDam(lat, lon) {
+    let best = null;
+    for (const d of [KAKHOVKA, ...DAMS]) {
+      if (d === (DAM || KAKHOVKA)) continue;
+      const m = Math.hypot((d.lon - lon) * Math.cos((lat * Math.PI) / 180), d.lat - lat) * 111320;
+      if (m <= NEAR_DAM_M && (!best || m < best.m)) best = { name: d.name, m };
+    }
+    return best;
   }
   function useDevicePosition() {
     state.picking = false;
@@ -606,18 +639,37 @@
       state.loading = true;
       $("actions").innerHTML = `<p class="muted loading" id="plan-loading">Loading the ${profile === "walk" ? "walking" : "driving"} plan…</p>`;
       try {
-        state.plans[profile] = await BC.loadPlan(`${DATA}/${profile}`, `${DATA}/car`);
-        state.plans[profile].setOperator(BC.operator.load()); // areas the operator set on the console
+        if (DAM) {
+          state.plans[profile] = await BC.loadDamPlan(`../data/flood/routes/${DAM.gid}.json`, "../data/flood");
+        } else {
+          state.plans[profile] = await BC.loadPlan(`${DATA}/${profile}`, `${DATA}/car`);
+          state.plans[profile].setOperator(BC.operator.load()); // areas the operator set on the console
+        }
       } finally { state.loading = false; }
     }
     state.plan = state.plans[profile];
     state.profile = profile;
+    if (!state.home) state.home = firstHome(state.plan);
     state.node = state.plan.nearest(state.home.lat, state.home.lon).index;
     if (state.layers) state.layers.setNetwork();
   }
+  // Another dam opened for the first time has no home yet: the plan starts on the flooded street
+  // nearest to the middle of the flooded streets, until the resident sets the real one.
+  function firstHome(plan) {
+    const n = plan.n, own = [];
+    for (let i = 0; i < plan.count; i++) if (n.deadline[i] !== null && n.deadline[i] > 0) own.push(i);
+    if (!own.length) return { lat: n.lat[0], lon: n.lon[0] };
+    const lat = own.reduce((s, i) => s + n.lat[i], 0) / own.length, lon = own.reduce((s, i) => s + n.lon[i], 0) / own.length;
+    let best = own[0], bestD = Infinity;
+    for (const i of own) {
+      const d = Math.hypot(n.lat[i] - lat, (n.lon[i] - lon) * 0.7);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return { lat: n.lat[best], lon: n.lon[best] };
+  }
   // The operator changed the areas on the console (another tab of this browser): route again.
   window.addEventListener("storage", (e) => {
-    if (e.key !== BC.operator.key) return;
+    if (DAM || e.key !== BC.operator.key) return;
     for (const plan of Object.values(state.plans)) plan.setOperator(BC.operator.load());
     if (state.layers) state.layers.setOperator();
     if (state.plan) render(true);
@@ -639,7 +691,7 @@
     state.home = pos;
     state.outside = isOutside(pos);
     // a point outside the plan is not kept as the home
-    if (!state.outside) store.set("bc.home", `${pos.lat.toFixed(5)},${pos.lon.toFixed(5)}`);
+    if (!state.outside) store.set(HOME_KEY, `${pos.lat.toFixed(5)},${pos.lon.toFixed(5)}`);
     // the address no longer names the place on screen
     const q = new URLSearchParams(location.search);
     if (q.has("case") || q.has("lat")) {
@@ -775,8 +827,9 @@
 
   // ---------- start ----------
   async function start() {
-    const savedHome = (store.get("bc.home") || "").split(",").map(Number);
-    state.home = savedHome.length === 2 && savedHome.every(Number.isFinite) ? { lat: savedHome[0], lon: savedHome[1] } : HOME;
+    const savedHome = (store.get(HOME_KEY) || "").split(",").map(Number);
+    state.home = savedHome.length === 2 && savedHome.every(Number.isFinite) ? { lat: savedHome[0], lon: savedHome[1] }
+      : DAM ? null : HOME; // another dam: the plan gives the first place
     // a place from the address wins over the saved home and is not saved
     if (CASE) state.home = { lat: CASE.lat, lon: CASE.lon };
     else if (Number.isFinite(Number(params.get("lat"))) && params.get("lon")) {
@@ -788,8 +841,23 @@
     const plan = state.plan;
     state.outside = isOutside(state.home);
     state.clock = makeClock(plan);
-    $("dam-name").textContent = "Kakhovka dam";
+    $("dam-name").hidden = true;
+    const pick = $("dam-select");
+    pick.innerHTML = `<option value="">Kakhovka dam, Ukraine</option>` +
+      DAMS.map((d) => `<option value="${d.gid}">${esc(d.name)} dam, ${esc(d.country)}</option>`).join("");
+    pick.value = DAM ? String(DAM.gid) : "";
+    pick.hidden = false;
+    pick.addEventListener("change", () => go({ dam: pick.value || null, case: null, lat: null, lon: null, t: null, event: null }));
+    $("badge-hindcast").textContent = DAM ? "screening, not an emergency plan" : "hindcast 2023";
     $("badge-hindcast").hidden = false;
+    if (DAM) {
+      $("btn-places").hidden = true; // the example places and moments are of the Kakhovka hindcast
+      $("plan-note").textContent = `Simplified plan on the ${plan.meta.raster} of the flood model: a road closes when first water reaches it, ` +
+        `safe ground is dry ground ${plan.meta.safe_buffer_m} m beyond the flood, and the deadline keeps ${plan.meta.margin_s / 60} minutes in hand. ` +
+        `The full routing model, as for Kakhovka, has not been run for this dam.`;
+      $("plan-note").hidden = false;
+    }
+    document.body.dataset.dam = DAM ? String(DAM.gid) : "kakhovka";
     footText();
     render(true);
     initMap();
