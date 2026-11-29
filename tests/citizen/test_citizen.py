@@ -1,4 +1,4 @@
-"""Acceptance tests for the resident app (web/citizen), criteria AC-11.1 to AC-11.5.
+"""Acceptance tests for the resident app (web/citizen).
 
 They run on the Kakhovka hindcast of 2023 from the routing module (web/data/kakhovka).
 Breach at 02:50 Kyiv time. The example house in Oleshky has the planned deadline 35918 s,

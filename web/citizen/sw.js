@@ -1,4 +1,4 @@
-// Service worker for the resident app. Keeps the app and the plan on the phone (AC-11.1).
+// Service worker for the resident app. Keeps the app and the plan on the phone.
 // Everything is network first: with a network the phone always gets the current files, and the
 // saved copy is used only when there is no network. A cache-first shell once mixed files of two
 // releases on a returning phone, which broke the page.

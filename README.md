@@ -40,6 +40,8 @@ pytest
 ```
 web/        operator console, resident app, shared styles, the Kakhovka plan
 tests/      acceptance tests (pytest, Playwright)
+src/hydro/  flood model of a dam breach: arrival time and depth
+scripts/    builds the simplified road plans of the dams in web/data/flood/routes/
 data/       local data, not in the repository
 ```
 
