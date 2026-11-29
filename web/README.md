@@ -96,3 +96,23 @@ where the method has no skill. Every number is read from `data/damage/poland_202
 `data/damage/kakhovka_2023.json`, which are cut from `docs/project/results/damage_*/summary_*.json` of that
 branch without computing anything. The two figures are copied from the same folder. Kakhovka is shown as totals
 per settlement on the right bank only.
+
+## Flood model data
+
+`data/flood/` holds the results of the flood model `src/hydro` (model `facek`). Every JSON names the model and the
+sha256 of `src/hydro/hydro.py`. No page reads it yet.
+
+| Folder | Content |
+|---|---|
+| `eu/index.json` | 113 EU dams: attributes, breach, peak flow, flooded area, people, QA with reasons, first water per town, layer bounds |
+| `eu/{gid}/arrival.png`, `depth.png` | arrival and maximum depth of one dam, scenario N. Two QA fail dams flood nothing and have no images |
+| `showcase/{dam}/` | 9 member ensembles of 5 dams: `earliest.png` (the deadline layer), `median.png`, `latest.png`, `ensemble.json` with members and towns |
+| `cems/{salto,turano}/` | `cems.png` (Copernicus EMS EMSN189), `matched.png` (ours with the CEMS breach), `worst.png` (earliest of 18 members), `compare.json` with towns and scores |
+| `malpasset/` | the Malpasset failure of 1959: `depth.png`, `arrival.png` on the local CADAM grid (not georeferenced), `malpasset.json` with transformer times and the high water marks P1 to P17 and S6 to S14 against our model |
+| `ppi/bimont.json` | Bimont dam: our arrival at the PPI points against the French PPI times |
+
+Rasters use the encoding of `kakhovka/car/water.png`: `value = R * 256 + G`, alpha 0 where there is no value. Arrival is
+in minutes after the breach (Malpasset: seconds), depth in decimetres. Each layer entry in the JSON names its encoding.
+Images are in EPSG:3857, about 100 m per pixel, and `bounds` is `[[south, west], [north, east]]`, so a MapLibre image
+source with these four corners places them exactly. Decode in the page by drawing the PNG to a canvas and reading the
+pixels, the way `water.png` is read.
