@@ -65,7 +65,57 @@ Outputs: `SimResult` with `arrival_h`, `hmax` (depth above `z`), `snaps` (depths
 flow, reservoir level, domain volume, outflow at the open boundary, clipped volume, `arrival_rise_h` for the cells wet
 at the breach, `depth_at_breach_m`), plus the final state `h, qx, qy, qcx, qcy`.
 
-Dependencies: NumPy, Numba, SciPy.
+Dependencies: NumPy, Numba, SciPy; for the preparation also pandas, pyproj, Rasterio, pysheds, pystac-client and
+planetary-computer.
+
+## Prepare a dam case and run
+
+The files: `hydro.py` (the breach model), `spinup.py` (the spin-up kernels), `prepare.py` (domain, grid, channel,
+spin-up driver, case builder), `scenarios.py` (breach scenarios and ensemble members), `sources.py` (open data reads).
+Put `src/hydro` on `sys.path`.
+
+Inputs: the GDW_ID of the dam in the Global Dam Watch v1.0 barrier table (downloaded once, CC BY 4.0), its type
+(concrete or earth) and, when known, register values of height, crest length, volume and area. Copernicus DEM GLO-90 /
+GLO-30 and ESA WorldCover 2021 are read from Microsoft Planetary Computer without an account; OpenStreetMap rivers
+(only for the lowland and coastal rules) come from the Overpass API.
+
+```python
+import prepare as PR
+from scenarios import build_members
+
+PR.configure("flood_cache", "GDW_barriers_v1_0.txt")
+PR.dam_config(gid, kind="concrete", crest_m=215.0)         # attributes default to the GDW row
+PR.prepare_dam(gid)                                       # domain, grid, channel, both spin-up stages (cached)
+members = build_members(PR.dam_members_cfg(gid))          # 9 members: breach x level x Manning
+m = members[1]                                            # e.g. F_dem_n1.0, the batch scenario N
+case = PR.build_case(gid, m["label"], m["bp"], n_mult=m["n_mult"])
+out = PR.run_case(case)                                   # calls hydro.simulate
+out["arrival_h"], out["hmax_m"], out["arrival_rise_h"]    # full 100 m grid of the dam
+```
+
+Steps inside `prepare_dam`:
+
+1. `prepare_domain`: coarse D8 path on GLO-90, then GLO-30 and WorldCover at 25 m in the window, reservoir level from
+   the flat DEM water surface, terrain at 100 m (mean, minimum on the path), path of 80 km from the reservoir, carved
+   permanent water, domain and open boundary. Lowland rivers (path slope below 0.5 m/km) get a 10 km wide band.
+2. `finalize_cfg`: the gorge rule raises the height limit of the domain until the peak estimate fits the valley, and the
+   run duration follows from the front speed and the emptying time (12 to 48 h).
+3. `prepare_grid`: river network with a burned bed, tributary inflows from the GDW mean flow, and the reservoir as a 2D
+   basin with bathymetry, dam wall and breach cells when the DEM holds at least 80 % of its GDW area, otherwise a level
+   pool.
+4. `spinup_plain_state`, then `channel_geometry` and `spinup_channel_state`: the river and the reservoir run without a
+   breach until the domain volume changes by less than 2 % of the inflow (6 to 72 h), first on plain cells, then with the
+   sub-grid channel. These stages use the kernels of `spinup.py`.
+
+`build_case` then sets the breach of one member on that state, crops to the active cells, applies the Manning table of
+the CEMS EMSN189 report and the member's multiplier, and adds the 25 m pixels for the sub-grid geometry. A no-breach
+control for the arrival filter is `build_case(gid, "BASE", dict(bp, b_final_m=0.0, t_form_h=1.0))`.
+
+Three generic rules for a lowland river that reaches the sea are switched on per dam with
+`dam_config(..., rivers=sources.fetch_osm_rivers(bbox), rules=("lowland_osm_path", "dem_sea_level_zero",
+"coast_extension"))`: the OSM river centreline replaces a flat D8 path, sea-level water in the DEM stays at 0 m instead
+of no-data, and the domain runs to the river mouth with the open boundary held at 0 m. They are off by default, as in the
+EU batch.
 
 ## Validation and results
 
@@ -91,9 +141,12 @@ Dependencies: NumPy, Numba, SciPy.
 - The 100 m grid and a DEM with buildings: 4 to 6 % of the CEMS zone at Salto and Turano, mostly built up areas of
   Rieti and Terni, stays dry in our model.
 - No advection term: on Malpasset the front arrives early, which is on the safe side for a deadline.
-- The steady state before the breach (`h0`, `qx0`, `qy0`) is an input. It was computed beforehand by running the grid
-  without a breach until the volume stopped changing, with plain cells instead of the sub-grid tables; that spin-up code
-  is not in this file.
+- The steady state before the breach (`h0`, `qx0`, `qy0`) comes from the two spin-up stages, which run on plain cells
+  without the sub-grid tables (`spinup.py`); the breach run then starts the sub-grid geometry from that state.
 - The batch is a screening. QA fail dams (wrong head in the DEM, unstable runs, run of river weirs) are only flagged.
 - Population is GHSL 2020 at 1 km spread over WorldCover built up cells, an estimate.
 - No breach scenarios are computed for operating Ukrainian dams. Kakhovka is a hindcast of the 2023 event.
+- Flow velocity is not exported: the kernel computes face discharges but returns only depth, maximum depth and arrival
+  time. Planned: record the maximum of |q| / h and of D V as outputs (recording only, no change to the computation),
+  which enables the AIDR 7-3 / HCOM hazard classes by depth and velocity; for now hazard can be bounded by depth only.
+  The maximum water surface elevation (z + hmax) and the flood duration can be derived from the existing outputs.
