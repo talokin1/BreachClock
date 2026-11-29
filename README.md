@@ -40,8 +40,6 @@ pytest
 ```
 web/        operator console, resident app, shared styles, the Kakhovka plan
 tests/      acceptance tests (pytest, Playwright)
-src/        breach model, routing, alerts, API
-configs/    dam and scenario configs
 data/       local data, not in the repository
 ```
 

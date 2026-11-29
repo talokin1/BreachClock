@@ -4,9 +4,8 @@ Everything external that we use is recorded here. Open resources are allowed, bu
 
 | Name | Type | Link | Licence | Purpose | Added by |
 |---|---|---|---|---|---|
-| Copernicus Sentinel data | dataset | https://dataspace.copernicus.eu | Copernicus data policy (free use with attribution) | | |
+| Copernicus Sentinel data | dataset | https://dataspace.copernicus.eu | Copernicus data policy (free use with attribution) | Sentinel-1 and Sentinel-2 scenes behind the damage page `web/damage/` and the flood views in the console | Molfarion, Mykola Bovan |
 | OpenStreetMap | dataset | https://www.openstreetmap.org | ODbL | road graph inside the Kakhovka plan in `web/data/kakhovka/` (built by the routing module), rivers and lakes raster | Yakiv Arkhypov, Mykola Bovan |
-| Montserrat | font | https://github.com/google/fonts/tree/main/ofl/montserrat | SIL OFL 1.1 | BreachClock wordmark in `pitch/logo.svg`, converted to outlines | Mykola Bovan |
 | OpenStreetMap standard tile layer | service | https://operations.osmfoundation.org/policies/tiles/ | map data ODbL, tiles under the OSMF tile usage policy | basemap under the plan in the operator console, as on the routing module's own page. Loaded from tile.openstreetmap.org at view time, not stored | Mykola Bovan |
 | MapLibre GL JS 4.7.1 | library | https://github.com/maplibre/maplibre-gl-js | BSD-3-Clause | map in the console and the resident app, copied to `web/vendor/maplibre-gl/` with its licence so the app works offline | Mykola Bovan |
 | Overpass and Overpass Mono | font | https://github.com/RedHatOfficial/Overpass | SIL OFL 1.1 | text in the console and the resident app, latin subset copied to `web/vendor/overpass/` with its licence so the app works offline | Mykola Bovan |
@@ -42,4 +41,4 @@ Everything external that we use is recorded here. Open resources are allowed, bu
 | PPI / DICRIM Aix-en-Provence 2023 (Bimont dam) | document | https://www.aixenprovence.fr/IMG/pdf/extrait_dicrim_ppi_2023.pdf | public document, cited | PPI arrival times at the Bimont points in `web/data/flood/ppi/bimont.json` | Yevhenii Kozlov |
 | Froehlich 2008; Wahl 2004; FERC Engineering Guidelines, dam break chapter; Bates et al. 2010; de Almeida et al. 2012; Fread, NWS DAMBRK | document | https://doi.org/10.1061/(ASCE)0733-9429(2008)134:12(1708) | papers and guidelines, cited | breach rules, ensemble bounds and the numerical scheme of `src/hydro` | Yevhenii Kozlov |
 
-Attribution wording for slides: "Contains modified Copernicus Sentinel data [year]".
+Credit line shown in the app: "Contains modified Copernicus Sentinel data".
