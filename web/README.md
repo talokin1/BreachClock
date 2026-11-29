@@ -10,7 +10,7 @@ Colours and fonts for all pages live in `shared/tokens.css`. The theme is light.
 python -m http.server 8000 --directory web
 ```
 
-- Home page, the one link we share: http://localhost:8000/
+- Home page: http://localhost:8000/
 - Console: http://localhost:8000/console/
 - Console replay, runs by itself: http://localhost:8000/console/?demo=1
 - Resident app: http://localhost:8000/citizen/ (open once with a network, then it works in airplane mode)
@@ -32,33 +32,32 @@ To test the resident app on a phone, serve over HTTPS or from `localhost`, becau
 
 ## Data
 
-Both clients read the Kakhovka hindcast of 2023 from `data/kakhovka/`. Nothing in it is synthetic.
+Both clients read the Kakhovka hindcast of 2023 from `data/kakhovka/`.
 
 | File | From | Content |
 |---|---|---|
-| `car/`, `walk/` | routing module, `site/plan/kakhovka` and `kakhovka_walk` in the `routing` branch | the plan by car and on foot |
+| `car/`, `walk/` | routing | the plan by car and on foot |
 | `*/map.json` | | scenarios, breach time, raster bounds |
 | `*/index.json` | | road graph as flat arrays: nodes with `deadline`, `range_low`, `range_high`, `zone`, `safe`, `dry`, `water_depth`, edges with `travel_s` and `close_s`, street names |
 | `car/water.png` | | minute the water arrives in every cell, `minute = R * 256 + G` |
 | `car/safe.png`, `car/standing_water.png` | | safe ground, rivers and lakes |
 | `*/streets.json`, `car/islands.geojson` | | deadlines per street, high ground the flood surrounds |
-| `alerts.json` | alert work | 122-bit CAMF messages for Kherson, Oleshky and Hola Prystan |
-| `report.json` | routing work | the field report example and the deadline before and after it |
-| `osnma.json` | Galileo work | OSNMAlib runs: test vectors, forged signal, real-sky recording |
-| `stats.json` | routing work | numbers per town |
+| `alerts.json` | alerts | 122-bit CAMF messages for Kherson, Oleshky and Hola Prystan |
+| `report.json` | routing | the field report example and the deadline before and after it |
+| `osnma.json` | Galileo | OSNMAlib runs: test vectors, forged signal, real-sky recording |
+| `stats.json` | routing | numbers per town |
 
 Rasters are the same for both profiles, so the walking folder reuses the ones in `car/`.
 
 The deadline of every street comes from the plan. The page itself only searches the road graph of the plan for the
-route that is still open at the moment on the clock (rule 3: an edge can be entered only before it closes), the
-same search as `site/js/routes.js` in the `routing` branch. The code is in `shared/plan.js`.
+route that is still open at the moment on the clock (an edge can be entered only before it closes). The code is in `shared/plan.js`.
 
 A hindcast has no "now". The resident app replays the event on its own clock, which starts 9 h 35 min after the
 breach, 23 minutes before the deadline of the example house in Oleshky.
 
-Known gap: `alerts.json`, `report.json` and `stats.json` come from the earlier 15-scenario run, the plan on the map
-has 9 scenarios. Their times do not match the plan exactly. The field report no longer shows the deadlines from
-`report.json`: confirming it closes the road as a blocked area and the deadline is searched again on the plan.
+`alerts.json`, `report.json` and `stats.json` come from a 15-scenario run, the plan on the map has 9 scenarios, so
+their times can differ slightly from the plan. A confirmed field report closes the road as a blocked area and the
+deadline is searched again on the plan.
 
 ## Operator areas
 
@@ -68,11 +67,10 @@ with them, and a second tab follows without a reload. The rules are in `shared/p
 a route ends at an evacuation point when one can be reached on ground the water never reaches; a blocked area
 can be left but not entered; safe ground is added only on dry ground. When ground is blocked or removed, the
 deadline is searched again on the plan's road closures with the plan's margin and the earlier one is shown.
-The console draws on an OpenStreetMap tile basemap in the look of the routing module's page; the resident app
+The console draws on an OpenStreetMap tile basemap; the resident app
 has no basemap and works offline.
 
-To update the data, copy the files again from the `routing` branch. When the API exists, only `DATA` in
-`citizen/app.js` and `console/app.js` changes.
+The data location is `DATA` in `citizen/app.js` and `console/app.js`.
 
 ## Tests
 
@@ -85,22 +83,21 @@ python -m pytest tests/console tests/citizen tests/site
 ## Publishing
 
 `.github/workflows/pages.yml` publishes this folder to GitHub Pages on every push to `main` that touches `web/`.
-It runs only in the public repository `talokin1/BreachClock`, where Pages source must be "GitHub Actions".
+Pages source must be "GitHub Actions".
 The site address is https://talokin1.github.io/BreachClock/.
 
 ## Dams page
 
-`dams/` shows the results of the flood model in `data/flood/` (by Yevhenii Kozlov, `src/hydro`): the screening of
+`dams/` shows the results of the flood model in `data/flood/`: the screening of
 113 EU dams (`eu/index.json`, one arrival and one depth raster per dam), the 9 member ensembles of 5 dams
 (`showcase/`), the comparison with Copernicus EMS EMSN189 for Salto and Turano (`cems/`), the Malpasset failure of
 1959 (`malpasset/`) and the French PPI of Bimont (`ppi/`). Rasters hold `value = R * 256 + G` (minutes, seconds for
 Malpasset, decimetres for depth); the page paints them in bands and computes nothing. `?dam=4012` opens one dam,
-`?check=malpasset` and `?check=bimont` the two checks without a map layer. `data/flood/kakhovka/` is not shown by
-any page yet.
+`?check=malpasset` and `?check=bimont` the two checks without a map layer. `data/flood/kakhovka/` is not shown on a page.
 
 ## Damage page
 
-`damage/index.html` shows the damage assessment from Sentinel of the `damage` branch (`src/damage`, by Molfarion):
+`damage/index.html` shows the damage assessment from Sentinel:
 the flood in South West Poland in 2024 scored against the Copernicus EMS grading, and the Kakhovka 2023 hindcast,
 where the method has no skill. Every number is read from `data/damage/poland_2024.json` and
 `data/damage/kakhovka_2023.json`, which are cut from the result summaries of the runs
