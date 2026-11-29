@@ -214,8 +214,11 @@ def test_dams_page_lists_the_eu_dams_and_opens_one_with_its_layers(browser, web_
         text = page.text_content("body")
         assert "not an official emergency plan" in text and "SCREENING, NOT AN EMERGENCY PLAN" in text
         # the first row is the dam with most people reached within the hour
-        top = max(eu["dams"], key=lambda d: d["pop_first_water_lt1h"] or 0)
+        top = max((d for d in eu["dams"] if d["qa"] != "fail"), key=lambda d: d["pop_first_water_lt1h"] or 0)
         assert page.text_content("#dams tbody tr:first-child td").strip().startswith(top["name"])
+        # runs that failed their checks are at the bottom of the list
+        marks = page.eval_on_selector_all("#dams tbody tr", "rs => rs.map(r => !!r.querySelector('.qa.fail'))")
+        assert marks[-eu["qa_counts"]["fail"]:] == [True] * eu["qa_counts"]["fail"] and not any(marks[:-eu["qa_counts"]["fail"]])
         # no Ukrainian dam in the screening
         assert "Ukraine" not in {d["country"] for d in eu["dams"]}
         page.select_option("#country", "Italy")

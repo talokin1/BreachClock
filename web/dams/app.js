@@ -126,7 +126,8 @@
     const eu = state.eu, qa = eu.qa_counts;
     const countries = [...new Set(eu.dams.map((d) => d.country))].sort();
     const rows = eu.dams.filter((d) => !state.country || d.country === state.country)
-      .sort((a, b) => (b.pop_first_water_lt1h || 0) - (a.pop_first_water_lt1h || 0))
+      // runs that failed their checks go last: their numbers are not to be trusted
+      .sort((a, b) => (a.qa === "fail") - (b.qa === "fail") || (b.pop_first_water_lt1h || 0) - (a.pop_first_water_lt1h || 0))
       .map((d) => `<tr class="click" data-gid="${d.gid}"><td>${esc(d.name)}${d.qa !== "ok" ? ` <span class="qa ${d.qa}">${d.qa.toUpperCase()}</span>` : ""}</td>
         <td>${esc(d.country)}</td><td class="num">${n0(d.pop_first_water_lt1h)}</td><td class="num">${f1(d.flooded_km2)}</td></tr>`).join("");
     const show = Object.values(state.showcase).map((s) => `<a data-gid="${s.gid}"><b>${esc(s.name)}, ${esc(s.country)}</b>
