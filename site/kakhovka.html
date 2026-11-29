@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kakhovka deadlines</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.steps { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.steps button { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.steps button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="index.html">From flood maps to evacuation deadlines</a>
+  <nav><a href="kakhovka.html" aria-current="page">1 · Kakhovka</a><a href="salto.html">2 · Salto vs CEMS</a><a href="eu.html">3 · 113 EU dams</a><a href="live.html">4 · Your own route</a><a href="method.html">5 · Method</a></nav>
+</div></header>
+<main>
+<h1>Kakhovka 2023: water, roads and a deadline for each house</h1>
+<p class="lead">Hindcast of the real breach (06.06.2023, 02:50 Kyiv time), 15 breach scenarios on a 100 m grid. Roads turn yellow an hour before they flood and red when closed. Pick a step:</p>
+<div class="steps" id="steps">
+  <button data-h="" class="on">Overview</button>
+  <button data-h="#house=0&t=9&zoom=14">Case 1 · water spreading, T+9 h</button>
+  <button data-h="#house=0&t=9&zoom=14&mode=operator_hindcast">Case 2 · operator feed narrows the range</button>
+  <button data-h="#house=1&t=7&report=1&zoom=15">Case 2 · field report reroutes</button>
+  <button data-h="#house=0&t=17.5&dep=17.4&zoom=14">Case 3 · leave 2 h before water at the door: trapped</button>
+</div>
+<iframe id="fr" class="frame" src="kakhovka_interactive.html" title="Kakhovka interactive map"></iframe>
+<p class="muted">Inside the map: <b>Breach → Play</b> plays the flood; the house list opens a card “Leave by … via …” with the distance × time chart; the mode switch shows <i>No operator data</i> (all 15 scenarios) vs <i>Operator feed (hindcast)</i> (2 scenarios kept by the operator’s published reservoir readings). <a href="kakhovka_interactive.html" target="_blank" rel="noopener">Open full screen</a>.</p>
+<div class="note">Honest limits: timing is a scenario range, not an observed time; satellites (Landsat 9, Sentinel-1) confirmed <i>where</i> the water went, not <i>when</i>. The operator feed is a hindcast from readings published in the media. 100 m grid: road embankments are not resolved.</div>
+<h2>Why the deadline is earlier than the water at the door</h2>
+<figure><img src="img/fig_slide5_house_distance_time.png" alt="Distance along the route versus time for a house on Dorofieieva St, Kherson" loading="lazy">
+<figcaption>Kherson, Dorofieieva St (Ostriv): water at the door at 22:14, but the only way off the island, Ostrivske highway 2.6 km away, floods at 13:20. Card: “Leave by 13:14 via Ostrivske highway”. Source: <code>outputs/team/final/houses.json</code>.</figcaption></figure>
+<figure><img src="img/fig_reroute_final.png" alt="Route before and after a field report" loading="lazy">
+<figcaption>Field report (hypothetical, at 08:50): Pershotravneva St closed → the route switches to Parkova St, “Leave by 10:59” becomes “Leave by 09:58”. Source: <code>outputs/team/final/houses.json</code> (house 1, <code>field_report</code>).</figcaption></figure>
+</main>
+<footer>CASSINI Hackathon 2026 · Challenge #2 · Data: Copernicus DEM GLO-30, ESA WorldCover, OpenStreetMap, Landsat 9, Sentinel-1.</footer>
+<script>
+(function () {
+  var fr = document.getElementById("fr"), bs = document.querySelectorAll("#steps button");
+  function go(h) { fr.src = "kakhovka_interactive.html?r=" + Date.now() + (h || ""); }
+  bs.forEach(function (b) { b.addEventListener("click", function () { bs.forEach(function (x) { x.classList.remove("on"); }); b.classList.add("on"); go(b.dataset.h); }); });
+  if (location.hash.length > 1) go(location.hash);
+})();
+</script>
+</body>
+</html>

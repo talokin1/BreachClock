@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Method and validation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="brand" href="index.html">From flood maps to evacuation deadlines</a>
+  <nav><a href="kakhovka.html">1 · Kakhovka</a><a href="salto.html">2 · Salto vs CEMS</a><a href="eu.html">3 · 113 EU dams</a><a href="live.html">4 · Your own route</a><a href="method.html" aria-current="page">5 · Method</a></nav>
+</div></header>
+<main>
+<h1>Method and validation, honestly</h1>
+
+<h2>Pipeline</h2>
+<ol>
+  <li><b>Dam and reservoir</b> from Global Dam Watch, national registers, OpenStreetMap and Wikidata; the reservoir surface and the valley from <b>Copernicus DEM GLO-30</b>; roughness from <b>ESA WorldCover</b>.</li>
+  <li><b>Breach scenarios</b> (smaller / central / larger breach, national rule where known): a 2D local-inertial shallow-water model on a 100 m grid, with the reservoir draining through the breach (weir law with tailwater). Output: first-arrival time of water in every cell.</li>
+  <li><b>Roads</b> from OpenStreetMap: each road segment closes when the water on it is deeper than 0.3 m, at the earliest time among the active scenarios.</li>
+  <li><b>Deadline for a house</b> = the latest departure that still gets out along open roads to safe ground (≥ 500 m outside every scenario, not an island), plus the route and the road that closes first.</li>
+  <li><b>During the event</b>, new information removes scenarios (reservoir level from the operator) or closes roads (field reports); deadlines and routes are recomputed in seconds.</li>
+</ol>
+
+<h2>What is validated</h2>
+<div class="tbl-wrap"><table>
+<thead><tr><th>Claim</th><th>Result</th><th>Against</th><th>Source file</th></tr></thead>
+<tbody>
+<tr><td>Kakhovka: where the water went</td><td>CSI 0.73 (POD 0.87, FAR 0.19); plateau 0.71–0.74</td><td>Landsat 9, T+81 h</td><td><code>outputs/landsat/stats.json</code></td></tr>
+<tr><td>Kakhovka: which roads were under water</td><td>found 96–97 % of flooded roads, 37–38 % false alarms</td><td>Landsat 9, T+80.8 h</td><td><code>outputs/team/final/stats.json</code></td></tr>
+<tr id="r-salto"><td>Salto: flood zone</td><td data-k="zone_csi">—</td><td>CEMS EMSN189 (HEC-RAS 2D, 0.5 m lidar)</td><td><code>outputs/team/hack/worst_vs_cems.json</code></td></tr>
+<tr><td>Salto: water at 1:40 / 3:00</td><td data-k="csi_t">—</td><td>same</td><td>same</td></tr>
+<tr><td>Salto: arrival time</td><td data-k="dt">—</td><td>same</td><td>same</td></tr>
+<tr><td>Salto: our worst case not later than CEMS?</td><td data-k="ahead">—</td><td>same</td><td>same</td></tr>
+<tr id="r-turano"><td>Turano: flood zone · 1:40 · median Δt</td><td data-k="turano">—</td><td>same study</td><td>same</td></tr>
+</tbody></table></div>
+<p class="muted">CSI = hits / (hits + misses + false alarms) on 100 m cells, same comparison mask for all variants. Δt = our arrival minus CEMS arrival (positive = we are later).</p>
+
+<h2>Why our front is a little late on Salto, and what we fixed</h2>
+<p>An investigation of the remaining delay ruled out the breach hydrograph (digitised CEMS hydrograph changes it by ±0.02 h) and the metric; the cause is the conveyance of forested 100 m cells in the gorges. The fix (“v4l”, general rules, not tuned to CEMS): sub-grid Lotter roughness from 25 m pixels and the Manning table cited by the CEMS report. It cut the median delay from +0.28 h to +0.18 h on Salto and from +0.27 h to +0.14 h on Turano. Far downstream (Terni, &gt; 45 km) our water arrives earlier than CEMS (locks and lakes not modelled) — the conservative side.</p>
+<figure><img src="img/front_lag.png" alt="Front delay versus distance" loading="lazy"><figcaption>Front delay against CEMS by distance from the dam. Source: <code>outputs/team/lag/compare_lag.json</code>.</figcaption></figure>
+
+<h2>Honest limits</h2>
+<ul>
+  <li>Times are a scenario range; on Kakhovka the satellites confirmed <i>where</i>, not <i>when</i>.</li>
+  <li>100 m grid: road embankments, bridges and culverts are not resolved; a road may close earlier in the model than in reality.</li>
+  <li>The operator feed on Kakhovka is a hindcast from readings published in the media.</li>
+  <li>EU dams: deadlines for roads and houses are not computed yet; the 113-dam batch is automatic screening with QA flags (10 fail).</li>
+  <li>Our worst case is not always ahead of CEMS: on Salto it is later by more than 5 minutes on about a quarter of the CEMS zone (Rieti plain), and 17 % of the zone’s residents live in cells our worst case does not flood. See <a href="salto.html">Salto</a>.</li>
+  <li>The CEMS study is itself a model (HEC-RAS on lidar), not an observed event. Real-event validation (e.g. Malpasset 1959) is a next step.</li>
+</ul>
+</main>
+<footer>CASSINI Hackathon 2026 · Challenge #2 · Copernicus DEM, ESA WorldCover, Copernicus EMS EMSN189, Landsat 9, Sentinel-1, OpenStreetMap, GHSL.</footer>
+<script src="js/salto.js"></script>
+<script src="js/turano.js" onerror="this.remove()"></script>
+<script>
+(function () {
+  var D = window.DAMDATA || {}, s = D.salto && D.salto.meta.stats, t = D.turano && D.turano.meta.stats;
+  function pct(x) { return Math.round(100 * x) + " %"; }
+  function set(k, v) { var e = document.querySelector('[data-k="' + k + '"]'); if (e) e.textContent = v; }
+  if (s) {
+    set("zone_csi", "CSI " + s.zone_csi.toFixed(2) + " (24 h zone)");
+    set("csi_t", "CSI " + s.csi_1h40.toFixed(2) + " / " + s.csi_3h.toFixed(2));
+    set("dt", "median Δt " + (s.median_dt_h >= 0 ? "+" : "") + s.median_dt_h.toFixed(2) + " h; same arrival class (≤1, 1–2, 2–3, 3–6, 6–12, >12 h) in " + pct(s.same_class) + " of cells");
+    set("ahead", "only partly: " + pct(s.ahead_tol5) + " of the CEMS zone and " + pct(s.ahead_pop_tol5) + " of its residents within CEMS’s 5-min step (strictly " + pct(s.ahead) + "); later at Rieti (−4 min), Contigliano, Piediluco");
+  }
+  if (t) set("turano", "CSI " + t.zone_csi.toFixed(2) + " · " + t.csi_1h40.toFixed(2) + " · " + (t.median_dt_h >= 0 ? "+" : "") + t.median_dt_h.toFixed(2) + " h; worst case ahead on " + pct(t.ahead) + " (" + pct(t.ahead_tol5) + " with 5-min step)");
+})();
+</script>
+</body>
+</html>

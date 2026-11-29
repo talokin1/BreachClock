@@ -33,5 +33,6 @@ Everything external that we use is recorded here. Open resources are allowed, bu
 | Rasterio | library | https://rasterio.readthedocs.io | BSD-3-Clause | burning rivers and lakes onto the grid and warping the map layers to longitude and latitude | Yakiv Arkhypov |
 | Matplotlib | library | https://matplotlib.org | Matplotlib licence (BSD-style) | writing the water, safe ground and standing water layers as PNG | Yakiv Arkhypov |
 | Overpass API | service | https://overpass-api.de | ODbL for the data, public instances under their own usage policy | downloading the road network and the water of an area, cached locally before a run | Yakiv Arkhypov |
+| Leaflet 1.9.4 | library | https://leafletjs.com | BSD-2-Clause | map on the live routes page `site/live.html` and in `web/console/routes_preview.html`, loaded from unpkg.com at view time | Yakiv Arkhypov |
 
 Attribution wording for slides: "Contains modified Copernicus Sentinel data [year]".
