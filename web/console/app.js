@@ -47,7 +47,6 @@
     town: null,           // town whose alert draft is open
     approved: {},         // "town|type" -> second of approval
     decodeOpen: false,
-    pin: null,            // map pin of the field report
     t: 0,
     selected: -1,
     caseId: null,         // example place on show, until another point is picked
@@ -106,23 +105,6 @@
     const box = $("report-result");
     if (box) box.scrollIntoView({ block: "center" });
   }
-  function updateReportPin() {
-    const show = reportVisible();
-    if (show && !state.pin) {
-      const pin = el("flag high");
-      pin.dataset.report = "R1";
-      pin.innerHTML = "<b></b><i>R1</i>";
-      state.pin = new maplibregl.Marker({ element: pin, anchor: "bottom" }).setLngLat(reportMid()).addTo(state.map);
-    } else if (!show && state.pin) {
-      state.pin.remove();
-      state.pin = null;
-    }
-    if (state.pin) {
-      state.pin.getElement().classList.toggle("confirmed", reportDone());
-      state.pin.getElement().classList.toggle("rejected", state.reportRejected && !reportDone());
-    }
-  }
-
   function alertSection() {
     const rows = towns().map((town) => {
       const m = messageFor(town);
@@ -350,7 +332,6 @@
         }
       }
     }
-    updateReportPin();
     declutterLabels();
   }
 
@@ -724,12 +705,11 @@
       return renderPanel();
     }
     if (e.target.closest("[data-confirm-report]")) return confirmReport();
-    if (e.target.closest("[data-reject-report]")) { state.reportRejected = true; updateReportPin(); return renderPanel(); }
+    if (e.target.closest("[data-reject-report]")) { state.reportRejected = true; return renderPanel(); }
     if (e.target.closest("[data-undo-report]")) {
       state.reportRejected = false;
       if (reportDone()) return removeArea(REPORT_ID);
-      updateReportPin();
-      return renderPanel();
+        return renderPanel();
     }
     if (e.target.id === "draft-finish") return finishArea();
     if (e.target.id === "draft-cancel") return setTool(state.tool);

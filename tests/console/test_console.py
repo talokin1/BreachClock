@@ -542,11 +542,11 @@ def test_alert_drafts_per_town_with_decoded_camf_and_approval(browser, web_serve
 def test_field_report_with_osnma_trust_closes_its_road_when_confirmed(browser, web_server):
     ctx, page, errors = open_console(browser, web_server, "?case=oleshky&t=600")
     try:
-        assert page.query_selector_all(".flag") == []
         assert "No reports yet" in page.text_content("#reports-sec")
         assert "forged signal" in page.text_content("#osnma")
         set_time(page, REPORT_T)
-        assert len(page.query_selector_all(".flag[data-report='R1']")) == 1
+        # the report lives in the panel only: no pin on the map
+        assert page.query_selector_all("#map .flag") == []
         text = page.text_content(".report")
         assert "High trust" in text and "OSNMA" in text
         before = card(page)
@@ -557,7 +557,6 @@ def test_field_report_with_osnma_trust_closes_its_road_when_confirmed(browser, w
         assert [a["id"] for a in placed] == ["report-R1"] and placed[0]["kind"] == "blocked" and placed[0]["nodes"] > 0
         assert placed[0]["name"] == f"Report R1: {REPORT['field_report']['road']}"
         assert "Confirmed, routes recomputed" in page.text_content(".report")
-        assert "confirmed" in page.get_attribute(".flag[data-report='R1']", "class").split()
         after = card(page)
         assert after["street"] == before["street"]
         # the route no longer uses the reported road, and the deadline is never later than planned
@@ -576,7 +575,6 @@ def test_field_report_with_osnma_trust_closes_its_road_when_confirmed(browser, w
         # or rejects the report: nothing changes, and that too can be taken back
         page.click("[data-reject-report='R1']")
         assert "Rejected, routes unchanged" in page.text_content(".report")
-        assert "rejected" in page.get_attribute(".flag[data-report='R1']", "class").split()
         assert areas(page) == [] and card(page)["coords"] == before["coords"]
         page.click("[data-undo-report='R1']")
         assert page.query_selector("[data-confirm-report='R1']") is not None
